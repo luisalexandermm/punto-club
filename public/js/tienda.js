@@ -478,7 +478,7 @@
   function startNotis() { if (notiStarted) return; notiStarted = true; scheduleNoti(3500); }
   function scheduleNoti(ms) { clearTimeout(notiT); notiT = setTimeout(nextNoti, ms); }
   function notiBusy() {
-    return stack.length || isPaying || !$('popx').hidden || document.documentElement.classList.contains('k-loading') || document.visibilityState !== 'visible';
+    return stack.length || isPaying || !$('popx').hidden || document.visibilityState !== 'visible';
   }
   function nextNoti() {
     if (notiCur) return;
@@ -1966,7 +1966,6 @@
       // Antes de la gran apertura el servidor no envía productos: se muestra el letrero "En construcción"
       if (S.settings.apertura && window.PCApertura) {
         PCApertura.show(S.settings.apertura, S.settings);
-        if (window.KairoLoader) window.KairoLoader.done();
         return;
       }
       if (S.settings.previa && window.PCApertura) PCApertura.preview(S.settings.previa);
@@ -1978,13 +1977,11 @@
       $('grid').setAttribute('aria-busy', 'false');
       $('retry').addEventListener('click', function () { this.disabled = true; loadCatalog(); });
       applySettings();
-      if (window.KairoLoader) window.KairoLoader.done();
       return;
     }
     renderNotices(); renderBrands(); renderHero(); renderChips(); renderGenders(); renderGrid(); renderCart(); syncFavUI();
     if (stack.indexOf($('ordersSheet')) > -1) { if (MP.open) renderOrderDetail(MP.open, true); else renderOrders(); }
     if (S.coupon && S.cart.length) applyCoupon(S.coupon.code, true);
-    if (window.KairoLoader) window.KairoLoader.done();
   }
 
   restore();
@@ -2036,7 +2033,7 @@
     }
     else if (hasHistory()) fetchOrders();
   });
-  if (!document.getElementById('kLoader')) setTimeout(function () { window.dispatchEvent(new Event('kairo:ready')); }, 0);
+  setTimeout(function () { window.dispatchEvent(new Event('kairo:ready')); }, 0);
 
   var hdr = $('hdr');
   window.addEventListener('scroll', function () { hdr.classList.toggle('scrolled', scrollY > 10); }, { passive: true });
@@ -2074,7 +2071,7 @@
   var inApp = /Instagram|FBAN|FBAV|FB_IAB|Line\/|TikTok|musical_ly/i.test(navigator.userAgent); // navegadores de redes: no dejan instalar
   function installPopBusy() {
     var h = document.documentElement.classList;
-    return stack.length || isPaying || !$('popx').hidden || h.contains('k-loading') || h.contains('ap-on') ||
+    return stack.length || isPaying || !$('popx').hidden || h.contains('ap-on') ||
       document.visibilityState !== 'visible' || (S.order && S.order.step === 'pago');
   }
   function maybeInstallPopup() {
@@ -2088,7 +2085,7 @@
   function openInstallPopup() {
     var ios = !installEvt && isIOS;
     $('popxCard').innerHTML = '<button type="button" class="popx__x" data-popx-close aria-label="Cerrar"><svg aria-hidden="true"><use href="#i-close"/></svg></button>' +
-      '<div class="popx__pic popx__pic--app" aria-hidden="true"><img src="/img/pc-icon-192.png" alt="" width="96" height="96"></div>' +
+      '<div class="popx__pic popx__pic--app" aria-hidden="true"><img src="/img/pc-icon-navidad-192.png" alt="" width="96" height="96"></div>' +
       '<div class="popx__body"><span class="popx__kick">📲 App gratis</span>' +
       '<h2 id="popxT">Instala Punto Club en tu celular</h2>' +
       '<p>Ábrela con un toque desde tu pantalla de inicio. Ocupa muy poco espacio y no tienes que buscarla en la tienda de apps.</p>' +

@@ -140,7 +140,7 @@
         startAlarm();
         flashTitle(fresh.length);
         if (navigator.vibrate) { try { navigator.vibrate(200); } catch (e) { } }
-        if ('Notification' in window && Notification.permission === 'granted') new Notification('Nuevo pedido Punto Club', { body: msg, icon: '/img/pc-icon-192.png', requireInteraction: true });
+        if ('Notification' in window && Notification.permission === 'granted') new Notification('Nuevo pedido Punto Club', { body: msg, icon: '/img/pc-icon-navidad-192.png', requireInteraction: true });
       }
     } else if ('Notification' in window && Notification.permission === 'default') { try { Notification.requestPermission(); } catch (e) { } }
     knownOrderIds = ids;

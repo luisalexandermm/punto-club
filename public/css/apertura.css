@@ -14,7 +14,6 @@
   -webkit-font-smoothing: antialiased;
 }
 html.ap-on, html.ap-on body { overflow: hidden; }
-html.ap-on .k-loader { z-index: 9100; }
 
 /* ---- fondo: luces, repisas y piso brillante ---- */
 .ap__bg { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }

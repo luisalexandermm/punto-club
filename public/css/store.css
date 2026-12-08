@@ -207,6 +207,18 @@ main {
   border-bottom-color: var(--line);
 }
 
+.hdr::after {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--green) 0%, var(--lime) 38%, #fff 50%, #c4291a 68%, var(--green) 100%);
+  opacity: .78;
+  content: "";
+  pointer-events: none;
+}
+
 .hdr .wrap {
   display: flex;
   align-items: center;
@@ -1444,6 +1456,21 @@ main {
   background: radial-gradient(80% 70% at 50% 60%,#fff 0%,transparent 70%),var(--tint,#e2f0e8);
 }
 
+.card__media::before {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 44px;
+  background-image: url('/img/guirnalda-navidad.png');
+  background-position: center top;
+  background-repeat: no-repeat;
+  background-size: 100% auto;
+  content: "";
+  pointer-events: none;
+}
+
 .card__shoe {
   position: absolute;
   left: -2%;
@@ -1969,6 +1996,33 @@ footer :focus-visible {
   justify-content: space-between;
   gap: 10px;
   padding: 16px 18px 10px;
+}
+
+#cartSheet .sheet__head {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding-top: clamp(68px, 20vw, 88px);
+}
+
+#cartSheet .sheet__head::before {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: clamp(68px, 20vw, 88px);
+  background-image: url('/img/guirnalda-navidad.png');
+  background-position: center 40%;
+  background-repeat: no-repeat;
+  background-size: min(100%, 700px) auto;
+  content: "";
+  pointer-events: none;
+}
+
+#cartSheet .sheet__head > * {
+  position: relative;
+  z-index: 1;
 }
 
 .sheet__head h2 {
@@ -2715,136 +2769,6 @@ fieldset {
   transform: translate(-50%,0);
 }
 
-/* ---------- Pantalla de carga (GSAP) ---------- */
-
-.k-loader {
-  position: fixed;
-  inset: 0;
-  z-index: 10000;
-  background: radial-gradient(90% 60% at 50% 40%,#11291f 0%,#0e0e0e 70%);
-  color: #fff;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding: 24px;
-  text-align: center;
-}
-
-.kl-shoe {
-  width: min(300px,74vw);
-  height: auto;
-  overflow: visible;
-}
-
-.kl-word {
-  font-family: 'Anton',sans-serif;
-  font-size: clamp(2.6rem,12vw,5rem);
-  line-height: .9;
-  letter-spacing: .02em;
-  transform: skewX(-8deg);
-  margin-top: 6px;
-}
-
-/* El punto lima de la marca, entre PUNTO y CLUB */
-.kl-word .kl-dot {
-  display: inline-block;
-  width: .36em;
-  height: .36em;
-  margin: 0 .14em;
-  border-radius: 50%;
-  background: var(--lime);
-  vertical-align: .2em;
-}
-
-.kl-word small {
-  display: block;
-  font-family: 'Manrope',sans-serif;
-  font-weight: 800;
-  font-size: .22em;
-  letter-spacing: .55em;
-  color: var(--lime);
-  margin-top: .35em;
-  padding-left: .55em;
-  transform: skewX(8deg);
-}
-
-.kl-tag {
-  font-weight: 800;
-  font-size: 1.05rem;
-  color: #fff;
-  letter-spacing: .02em;
-  margin-top: 6px;
-}
-
-.kl-tag em {
-  font-style: normal;
-  color: var(--lime);
-}
-
-.kl-foot {
-  width: min(280px,70vw);
-  margin-top: 20px;
-  display: grid;
-  gap: 8px;
-}
-
-.kl-foot p {
-  font-size: .86rem;
-  font-weight: 700;
-  color: #cfd8d3;
-  display: flex;
-  justify-content: space-between;
-}
-
-.kl-bar {
-  height: 6px;
-  border-radius: 999px;
-  background: rgba(255,255,255,.14);
-  overflow: hidden;
-}
-
-.kl-bar i {
-  display: block;
-  height: 100%;
-  width: 100%;
-  background: var(--lime);
-  border-radius: inherit;
-  transform-origin: 0 50%;
-  transform: scaleX(0);
-}
-
-/* respaldo si GSAP no carga: barra indeterminada en CSS */
-
-.k-loader:not(.kl-js) .kl-bar i {
-  animation: klbar 1.4s ease-in-out infinite;
-}
-
-.k-loader:not(.kl-js) .kl-shoe {
-  animation: klbob .6s ease-in-out infinite alternate;
-}
-
-@keyframes klbar {
-  0% {
-    transform: translateX(-100%) scaleX(.4);
-  }
-
-  100% {
-    transform: translateX(100%) scaleX(.4);
-  }
-}
-
-@keyframes klbob {
-  to {
-    transform: translateY(-6px);
-  }
-}
-
-html.k-loading body {
-  overflow: hidden;
-}
-
 /* ---------- Escritorio ---------- */
 
 @media (min-width: 700px) {
@@ -3320,7 +3244,7 @@ html.k-loading body {
   opacity: 0;
 }
 
-.fx:not(.k-loading) .rv.in {
+.fx .rv.in {
   animation: rvIn .75s cubic-bezier(.2,.8,.2,1) var(--d,0ms) both;
 }
 
@@ -3329,27 +3253,27 @@ html.k-loading body {
   opacity: 0;
 }
 
-.fx:not(.k-loading) .slide.is-active .slide__txt>* {
+.fx .slide.is-active .slide__txt>* {
   animation: txtIn .7s cubic-bezier(.2,.8,.2,1) both;
 }
 
-.fx:not(.k-loading) .slide.is-active .slide__txt>:nth-child(2) {
+.fx .slide.is-active .slide__txt>:nth-child(2) {
   animation-delay: .08s;
 }
 
-.fx:not(.k-loading) .slide.is-active .slide__txt>:nth-child(3) {
+.fx .slide.is-active .slide__txt>:nth-child(3) {
   animation-delay: .16s;
 }
 
-.fx:not(.k-loading) .slide.is-active .slide__txt>:nth-child(4) {
+.fx .slide.is-active .slide__txt>:nth-child(4) {
   animation-delay: .24s;
 }
 
-.fx:not(.k-loading) .slide.is-active .slide__art {
+.fx .slide.is-active .slide__art {
   animation: artIn 1s cubic-bezier(.2,.8,.2,1) .1s both;
 }
 
-.fx:not(.k-loading) .slide.is-active .slide__ghost {
+.fx .slide.is-active .slide__ghost {
   animation: ghostIn 1.3s cubic-bezier(.2,.8,.2,1) both;
 }
 
@@ -3481,10 +3405,6 @@ mark.pendiente {
 .kv li>span {
   display: block;
   min-width: 0;
-}
-
-.k-loader .sr-only {
-  position: absolute;
 }
 
 /* =====================================================================
@@ -6115,6 +6035,47 @@ body.locked .theme-fab {
   }
 }
 
+/* Nieve decorativa: solo transforma 10 elementos y no intercepta interacciones. */
+.navidad-nieve { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .navidad-nieve {
+    position: fixed;
+    z-index: 20;
+    inset: 0;
+    display: block;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .navidad-nieve span {
+    position: absolute;
+    top: -8vh;
+    color: rgba(255,255,255,.9);
+    font-size: var(--tamano);
+    line-height: 1;
+    text-shadow: 0 1px 4px rgba(14,77,56,.58);
+    opacity: 0;
+    animation: navidad-caida var(--duracion) linear var(--retraso) infinite;
+  }
+  .navidad-nieve span:nth-child(1) { left: 4%; --tamano: 14px; --duracion: 15s; --retraso: -11s; --deriva: 22px; }
+  .navidad-nieve span:nth-child(2) { left: 15%; --tamano: 18px; --duracion: 21s; --retraso: -4s; --deriva: -18px; }
+  .navidad-nieve span:nth-child(3) { left: 27%; --tamano: 13px; --duracion: 17s; --retraso: -15s; --deriva: 26px; }
+  .navidad-nieve span:nth-child(4) { left: 39%; --tamano: 16px; --duracion: 23s; --retraso: -8s; --deriva: -22px; }
+  .navidad-nieve span:nth-child(5) { left: 51%; --tamano: 14px; --duracion: 16s; --retraso: -2s; --deriva: 20px; }
+  .navidad-nieve span:nth-child(6) { left: 63%; --tamano: 18px; --duracion: 22s; --retraso: -17s; --deriva: -24px; }
+  .navidad-nieve span:nth-child(7) { left: 75%; --tamano: 13px; --duracion: 18s; --retraso: -9s; --deriva: 18px; }
+  .navidad-nieve span:nth-child(8) { left: 87%; --tamano: 16px; --duracion: 24s; --retraso: -13s; --deriva: -20px; }
+  .navidad-nieve span:nth-child(9) { left: 95%; --tamano: 12px; --duracion: 19s; --retraso: -6s; --deriva: 14px; }
+  .navidad-nieve span:nth-child(10) { left: 33%; --tamano: 12px; --duracion: 25s; --retraso: -20s; --deriva: -14px; }
+}
+@keyframes navidad-caida {
+  0% { transform: translate3d(0,-8vh,0) rotate(0); opacity: 0; }
+  12%,88% { opacity: .62; }
+  100% { transform: translate3d(var(--deriva),108vh,0) rotate(300deg); opacity: 0; }
+}
+@media (max-width: 620px) {
+  .navidad-nieve span:nth-child(n+7) { display: none; }
+}
+
 /* Doble Navidad */
 .navidad-banner[hidden] { display: none !important; }
 .navidad-banner {
@@ -6204,5 +6165,5 @@ body.locked .theme-fab {
   .navidad-banner__boton { grid-column: 1 / -1; justify-content: center; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .navidad-banner *, .cod-aviso * { animation: none !important; transition: none !important; }
+  .navidad-nieve, .navidad-banner *, .cod-aviso * { animation: none !important; transition: none !important; }
 }

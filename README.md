@@ -6,8 +6,7 @@ Tienda en HTML/CSS/JS, funciones serverless en `api/` (Vercel) y base de datos e
 
 ## Qué hay nuevo (29 de octubre de 2026)
 - **Logos nuevos** en el encabezado, el ícono de la app (PWA), el favicon, el recibo y el panel.
-- **Pantalla de carga con GSAP** (“Cargando tu experiencia · Punto Club · Arma tu estilo”): el tenis del logo se arma pieza por pieza mientras carga el catálogo. Reemplaza la intro 3D en la web y en la PWA. Respeta “reducir movimiento” y nunca bloquea más de 5 s.
-  - Fuente: `src/loader.js` → `npm install && npm run build:loader` genera `public/js/loader.js`.
+- **Experiencia navideña**: copos ligeros recorren la tienda y las tarjetas tienen detalles de nieve estáticos. La animación de entrada se eliminó para abrir la app directamente; la nieve respeta “reducir movimiento”.
 - **Pago por Nequi con QR** (`public/img/nequi-qr.png`, titular Luis Moreno, llave @3145312045): al confirmar el pedido se muestra el QR, el valor exacto y botones para copiar llave, valor y número de pedido. El cliente sube una foto JPG, PNG o WEBP del comprobante (obligatoria; ya no se pide número de referencia); se guarda en un bucket privado de Supabase y se abre desde el panel autenticado o, con enlace temporal, desde el seguimiento del pedido (número + últimos 4 dígitos), donde el cliente también puede descargarla.
 - **La compra no se pierde**: el carrito y el pedido en curso se guardan en el navegador; si la página se recarga o el cliente cambia a la app de Nequi, al volver aparece otra vez la pantalla de pago. Mientras paga, se bloquea “jalar para recargar” y el navegador avisa antes de cerrar.
 - **Números de pedido** `KS-AAAAMMDD-####`, **recibo** (`/recibo.html`) y **seguimiento** (`/seguimiento.html`) con número + últimos 4 dígitos del celular.
@@ -50,7 +49,7 @@ Tienda en HTML/CSS/JS, funciones serverless en `api/` (Vercel) y base de datos e
 - **Pedidos en el panel**: cada pedido es una fila (número, hace cuánto, cliente, ciudad, pares, estado, total) que se abre con un toque; los que esperan pago llegan abiertos. Adentro: **Datos de envío** (destinatario, cédula, celular, dirección, ciudad, departamento, correo, notas) cada uno con botón de copiar, y **“Copiar para la guía”** que copia todo listo para la transportadora; **Productos** con foto, talla, color y cantidad; y **Seguimiento**. La recarga automática ya no borra lo que estés escribiendo en la guía o el mensaje.
 - **Límite de intentos** (tabla `intentos`, ejecuta `lib/migracion-seguridad-2026-11.sql`): panel 5 contraseñas erradas por conexión → 15 min bloqueada (y pausa general con 60 errores en una hora); pedidos 8 por hora; 10 cupones inexistentes cada 30 min; PQR 5 por hora. Solo se guarda una huella de la IP, nunca la IP.
 - **Aviso en el Resumen del panel** si alguien intentó adivinar la contraseña en las últimas 24 h.
-- **Política de seguridad (CSP) sin `unsafe-inline` en scripts**: los scripts que estaban dentro del HTML pasaron a `js/arranque.js`, `js/app-inert.js`, `js/pqr.js`, `js/recibo.js` y `js/seguimiento.js`. Un código insertado en la página no se ejecuta. No agregues `<script>` ni `onclick="…"` dentro del HTML: ponlo en un archivo `.js`.
+- **Política de seguridad (CSP) sin `unsafe-inline` en scripts**: los scripts que estaban dentro del HTML pasaron a `js/arranque.js`, `js/pqr.js`, `js/recibo.js` y `js/seguimiento.js`. Un código insertado en la página no se ejecuta. No agregues `<script>` ni `onclick="…"` dentro del HTML: ponlo en un archivo `.js`.
 - Las respuestas del panel (datos personales) no se guardan en caché.
 
 ### Tallas por color (14 de noviembre de 2026)

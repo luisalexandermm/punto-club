@@ -5,12 +5,13 @@
    - No recarga la página por su cuenta: una actualización nunca interrumpe un pago.
    - El panel (/admin) no pasa por aquí: se usa desde el navegador, por fuera de la app.
    ⚠️ Al subir un ?v= en index.html o en las páginas, cámbialo también aquí y sube CACHE. */
-const CACHE = 'puntoclub-v56';
+const CACHE = 'puntoclub-v61';
 const APP_SHELL = [
-  '/', '/index.html', '/css/fonts.css', '/css/store.css?v=35', '/css/legal.css?v=3', '/js/negocio.js?v=6', '/js/recibo.js?v=4', '/js/arranque.js?v=2', '/js/app-inert.js', '/js/loader.js',
-  '/js/apertura.js?v=2', '/css/apertura.css?v=2', '/js/tienda.js?v=44', '/js/pwa.js', '/manifest.webmanifest', '/img/punto-club-negro.png', '/img/punto-club-blanco.png', '/img/nequi-qr.png',
-  '/img/pc-icon-180.png', '/img/pc-icon-192.png', '/img/pc-icon-512.png', '/img/pc-icon-maskable-512.png',
-  '/img/pc-favicon-96.png', '/favicon.ico', '/seguimiento.html', '/recibo.html'
+  '/', '/index.html', '/css/fonts.css', '/css/store.css?v=40', '/css/legal.css?v=3', '/js/negocio.js?v=6', '/js/recibo.js?v=4', '/js/arranque.js?v=3',
+  '/js/apertura.js?v=3', '/css/apertura.css?v=2', '/js/tienda.js?v=45', '/js/pwa.js', '/manifest.webmanifest', '/img/punto-club-negro.png', '/img/punto-club-blanco.png', '/img/nequi-qr.png',
+  '/img/guirnalda-navidad.png',
+  '/img/pc-icon-navidad-180.png', '/img/pc-icon-navidad-192.png', '/img/pc-icon-navidad-512.png', '/img/pc-icon-navidad-maskable-512.png',
+  '/img/pc-favicon-navidad-16.png', '/img/pc-favicon-navidad-32.png', '/img/pc-favicon-navidad-48.png', '/img/pc-favicon-navidad-96.png', '/img/pc-favicon-navidad.ico', '/seguimiento.html', '/recibo.html'
 ];
 
 self.addEventListener('install', event => {
@@ -52,8 +53,8 @@ self.addEventListener('push', event => {
   event.waitUntil(Promise.all([
     self.registration.showNotification(d.title || 'Punto Club', {
       body: d.body || 'Tu pedido tiene novedades.',
-      icon: '/img/pc-icon-192.png',
-      badge: '/img/pc-favicon-96.png',
+      icon: '/img/pc-icon-navidad-192.png',
+      badge: '/img/pc-favicon-navidad-96.png',
       tag: d.tag || 'pedido',
       renotify: true,
       silent: false,                       // que suene con el sonido de notificaciones del celular

@@ -120,7 +120,7 @@
     var app = document.getElementById('app');
     function lock() { if (app) { app.setAttribute('inert', ''); app.setAttribute('aria-hidden', 'true'); } }
     lock();
-    // La pantalla de carga libera la tienda al terminar: la volvemos a bloquear
+    // Reafirma el bloqueo cuando termina la inicialización de la tienda
     window.addEventListener('kairo:ready', function () { lock(); setTimeout(lock, 50); });
     document.title = 'Gran apertura · ' + (s.storeName || 'Punto Club');
 

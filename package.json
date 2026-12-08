@@ -5,8 +5,7 @@
   "private": true,
   "scripts": {
     "dev": "node dev-server.js",
-    "seed": "node lib/seed-db.js",
-    "build:loader": "esbuild src/loader.js --bundle --minify --format=iife --target=es2018 --legal-comments=eof --outfile=public/js/loader.js"
+    "seed": "node lib/seed-db.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.39.0",
