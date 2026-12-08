@@ -6114,3 +6114,95 @@ body.locked .theme-fab {
     transition: none;
   }
 }
+
+/* Doble Navidad */
+.navidad-banner[hidden] { display: none !important; }
+.navidad-banner {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(14px, 3vw, 32px);
+  margin: 18px 0 26px;
+  padding: clamp(18px, 3vw, 30px);
+  border: 1px solid rgba(198, 255, 61, .48);
+  border-radius: 22px;
+  color: #fff;
+  background: #101311;
+  box-shadow: 0 12px 32px rgba(14, 14, 14, .12);
+}
+.navidad-banner::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background:
+    radial-gradient(circle at 18% 24%, rgba(255,255,255,.92) 0 1px, transparent 2px),
+    radial-gradient(circle at 75% 18%, rgba(255,255,255,.68) 0 1px, transparent 2px),
+    radial-gradient(circle at 60% 78%, rgba(255,255,255,.72) 0 1px, transparent 2px),
+    linear-gradient(110deg, transparent 30%, rgba(198,255,61,.09), transparent 80%);
+  background-size: 58px 58px, 76px 76px, 92px 92px, auto;
+  content: "";
+  pointer-events: none;
+}
+.navidad-banner__nieve { color: #c6ff3d; font-size: 2rem; }
+.navidad-banner__regalo {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  place-items: center;
+  border: 1px solid rgba(198,255,61,.5);
+  border-radius: 16px;
+  color: #c6ff3d;
+  background: rgba(198,255,61,.08);
+}
+.navidad-banner__regalo svg { width: 30px; height: 30px; }
+.navidad-banner__contenido { min-width: 0; }
+.navidad-banner__contenido p {
+  margin: 0 0 5px;
+  color: #c6ff3d;
+  font-size: .73rem;
+  font-weight: 900;
+  letter-spacing: .16em;
+}
+.navidad-banner__contenido h2 {
+  margin: 0;
+  font-family: Anton, Impact, sans-serif;
+  font-size: clamp(1.35rem, 3vw, 2.25rem);
+  font-weight: 400;
+  line-height: 1.08;
+}
+.navidad-banner__contenido > span { display: block; margin-top: 7px; color: rgba(255,255,255,.78); font-size: .9rem; }
+.navidad-banner__boton { white-space: nowrap; background: #c6ff3d; color: #101311; font-weight: 900; }
+.cod-aviso {
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid rgba(14,77,56,.2);
+  border-radius: 14px;
+  background: rgba(14,77,56,.06);
+}
+.cod-aviso > p:first-child { margin: 0 0 10px; font-size: .88rem; line-height: 1.55; }
+.navidad-carrito {
+  margin: 0 0 10px;
+  padding: 11px 13px;
+  border: 1px solid rgba(14,77,56,.2);
+  border-radius: 12px;
+  color: #0e4d38;
+  background: rgba(198,255,61,.19);
+  font-size: .86rem;
+  font-weight: 800;
+  line-height: 1.45;
+}
+.navidad-carrito--ok { background: rgba(14,77,56,.08); }
+@media (max-width: 620px) {
+  .navidad-banner { grid-template-columns: auto minmax(0, 1fr); gap: 12px; padding: 18px; }
+  .navidad-banner__nieve { display: none; }
+  .navidad-banner__regalo { width: 42px; height: 42px; border-radius: 13px; }
+  .navidad-banner__regalo svg { width: 24px; height: 24px; }
+  .navidad-banner__contenido h2 { font-size: clamp(1.2rem, 5vw, 1.65rem); }
+  .navidad-banner__boton { grid-column: 1 / -1; justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .navidad-banner *, .cod-aviso * { animation: none !important; transition: none !important; }
+}

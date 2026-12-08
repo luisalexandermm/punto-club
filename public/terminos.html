@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="/css/legal.css?v=3">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#0e0e0e">
-<script src="/js/negocio.js?v=5"></script>
+<script src="/js/negocio.js?v=6"></script>
 <script src="/js/pwa.js" defer></script>
 </head>
 <body>
@@ -68,7 +68,7 @@
     <h2 id="h-prec">3. Precios</h2>
     <ul>
       <li>Los precios están en pesos colombianos (COP) y son el precio final del producto, con impuestos incluidos.</li>
-      <li>El costo del envío a cualquier lugar de Colombia (<span data-negocio="envioNacional"></span>, salvo que tengas envío gratis por una promoción o cupón) se muestra en el carrito y en el formulario de compra, antes de que pagues.</li>
+      <li>El costo del envío a cualquier lugar de Colombia, salvo que tengas envío gratis por una promoción o cupón, se muestra en el carrito y en el formulario de compra antes de que pagues.</li>
       <li>El precio que se cobra es el que se mostraba cuando hiciste el pedido. Las promociones y los cupones se explican en la sección 8.</li>
     </ul>
   </section>
@@ -78,7 +78,7 @@
     <ol>
       <li>Eliges modelo, talla, color y cantidad, y los agregas al carrito.</li>
       <li>En “Comprar” llenas tus datos de envío, eliges la forma de pago y aceptas estos términos y la política de datos.</li>
-      <li>El sitio registra el pedido y te entrega un <b>número de pedido</b> y un recibo. Luego te muestra el QR con el valor exacto a pagar (el pedido completo, con el envío).</li>
+      <li>El sitio registra el pedido y te entrega un <b>número de pedido</b> y un recibo. Según la modalidad elegida, te muestra el valor total para pago anticipado o solo el costo del envío para contraentrega.</li>
       <li>Te confirmamos por WhatsApp disponibilidad, valor del envío y fecha estimada de entrega. <b>El pedido queda en firme con esa confirmación.</b></li>
     </ol>
     <p>Puedes descargar el recibo desde la ventana del pedido o desde la sección <a href="/#pedidos">Mis pedidos</a> de la tienda. El recibo no reemplaza la factura electrónica; si la necesitas, pídela por WhatsApp.</p>
@@ -87,9 +87,10 @@
   <section id="pagos" aria-labelledby="h-pag">
     <h2 id="h-pag">5. Formas de pago</h2>
     <ul>
-      <li><b>Transferencia o QR:</b> al confirmar el pedido te mostramos nuestras cuentas para recibir pagos (Nequi, llave Bre-B u otros bancos), cada una con su QR, su titular y su número o llave. Escaneas el QR o transfieres a la cuenta que elijas. Antes de pagar, revisa que el nombre del titular que te muestra tu banco sea el mismo que te mostramos. Luego subes en el pedido la foto o captura del comprobante de pago. El pedido pasa a “Pago confirmado” cuando verificamos el pago.</li>
-      <li><b>Mercado Pago:</b> al confirmar el pedido te llevamos a la página segura de Mercado Pago, donde pagas con tarjeta de crédito o débito, PSE u otros medios que Mercado Pago tenga disponibles. Los datos de tu tarjeta o de tu cuenta los escribes directamente en Mercado Pago: Punto Club no los ve ni los guarda. El pago se rige también por los términos de Mercado Pago. El pedido pasa a “Pago confirmado” automáticamente cuando Mercado Pago nos informa que el pago fue aprobado por el valor total del pedido. Si el pago es rechazado, el pedido queda esperando el pago y puedes intentarlo de nuevo.</li>
-      <li>No recibimos pagos contraentrega ni en efectivo en la entrega. Despachamos el pedido cuando el pago está confirmado.</li>
+      <li><b>Pago anticipado:</b> pagas el valor completo de los productos y el envío antes del despacho. Puedes pagar por transferencia o QR a las cuentas que aparecen en la compra (Nequi, llave Bre-B u otros bancos); revisa el titular y luego sube el comprobante. También puedes pagar por Mercado Pago si está disponible. El pedido pasa a “Pago confirmado” cuando verificamos la transferencia o Mercado Pago confirma el pago.</li>
+      <li><b>Pago contra entrega:</b> pagas anticipadamente únicamente el costo del envío, mediante transferencia/QR o Mercado Pago según las opciones disponibles. Para transferencias, debes enviar el comprobante; el pedido queda pendiente hasta que verifiquemos el pago del envío. No lo despachamos antes de verificarlo. El valor restante de los productos y, si aplica, el empaque se paga al recibir el pedido.</li>
+      <li>Al seleccionar contraentrega debes aceptar expresamente: “Entiendo y acepto que debo pagar el envío por adelantado para que mi pedido sea despachado”.</li>
+      <li><b>Mercado Pago:</b> los datos de tu tarjeta o cuenta los escribes directamente en su página segura; Punto Club no los ve ni los guarda. El pago se rige también por los términos de Mercado Pago. El pedido pasa a “Pago confirmado” automáticamente cuando Mercado Pago informa que aprobó exactamente el valor solicitado (el total o solo el envío, según la modalidad).</li>
     </ul>
     <p>Nunca te pediremos claves, códigos de verificación ni datos completos de tarjetas. Si alguien te pide pagar a otra cuenta o a otro nombre, no pagues y escríbenos.</p>
   </section>
@@ -121,8 +122,13 @@
     <ul>
       <li>Puedes usar un cupón por pedido. Se escribe en el carrito y se valida antes de confirmar.</li>
       <li>Cada cupón tiene su vigencia, compra mínima y número de usos, que se informan al aplicarlo o en sus condiciones.</li>
-      <li>Salvo que sus condiciones digan otra cosa, un cupón se puede usar junto con los descuentos automáticos de la tienda, pero no con otro cupón ni con el descuento FIRST 10.</li>
+      <li>Salvo que sus condiciones digan otra cosa, un cupón se puede usar junto con los descuentos automáticos de la tienda, pero no con otro cupón, FIRST 10 ni Doble Navidad.</li>
       <li>Los cupones no se cambian por dinero. Si devuelves un producto, te reintegramos lo que realmente pagaste.</li>
+    </ul>
+    <h3>Doble Navidad</h3>
+    <ul>
+      <li>Mientras la promoción esté activa y vigente, se descuentan $30.000 COP por cada dos pares de la categoría Tenis. Se pueden combinar modelos, colores y tallas; las unidades se cuentan por par.</li>
+      <li>El descuento se aplica solo al valor de los productos, no al envío. No se acumula con cupones ni con FIRST 10. La vigencia y el estado de la promoción se muestran en la tienda.</li>
     </ul>
     <h3 id="first10">FIRST 10 (promoción de apertura)</h3>
     <ul>
@@ -131,6 +137,7 @@
       <li><b>Compra mínima:</b> $110.000 COP en productos, contados después de las demás promociones de la tienda. El descuento no aplica al valor del envío ni al de la caja personalizada.</li>
       <li><b>Un descuento por cliente:</b> se identifica por el número de celular del pedido.</li>
       <li><b>No es acumulable con cupones:</b> si aplicas un cupón, el pedido no recibe el descuento FIRST 10.</li>
+      <li>FIRST 10 no se acumula con Doble Navidad. Si ambas promociones están disponibles, se aplica Doble Navidad cuando el carrito cumple sus condiciones.</li>
       <li><b>Cómo se asigna el cupo:</b> al registrar el pedido se reserva un cupo y el descuento queda en el total que pagas. El cupo se confirma cuando se confirma el pago. Si no envías el comprobante de pago dentro de las 24 horas siguientes, o si el pedido se cancela, la reserva se libera y el cupo queda disponible para otro cliente. Si dos compras llegan al mismo tiempo por el último cupo, lo recibe la que se registra primero.</li>
       <li>El descuento no se cambia por dinero. Si ejerces el retracto o devuelves el producto, te reintegramos lo que realmente pagaste.</li>
     </ul>

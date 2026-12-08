@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Punto Club — Tenis</title>
-<meta name="description" content="Punto Club: tenis, sandalias, chanclas y botas para hombre y mujer. Envíos a toda Colombia. Paga por transferencia o QR desde cualquier banco y sigue tu pedido.">
+<meta name="description" content="Punto Club: tenis, sandalias, chanclas y botas para hombre y mujer. Envíos a toda Colombia. Paga anticipado o contra entrega y sigue tu pedido.">
 <meta name="theme-color" content="#0e0e0e">
 <meta name="color-scheme" content="only light">
 <link rel="icon" href="img/pc-favicon.ico" sizes="any">
@@ -16,11 +16,11 @@
 <meta name="apple-mobile-web-app-title" content="Punto Club">
 <link rel="preload" href="fonts/anton-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/fonts.css">
-<link rel="stylesheet" href="css/store.css?v=34">
+<link rel="stylesheet" href="css/store.css?v=35">
 <link rel="stylesheet" href="css/apertura.css?v=2">
 <script src="js/arranque.js?v=2"></script>
 <noscript><style>.k-loader{display:none!important}html.k-loading body{overflow:auto}</style></noscript>
-<script src="js/negocio.js?v=5"></script>
+<script src="js/negocio.js?v=6"></script>
 </head>
 <body>
 
@@ -145,12 +145,23 @@
       </div>
     </section>
 
+    <section class="navidad-banner" id="navidadBanner" aria-labelledby="navidadTitulo" hidden>
+      <span class="navidad-banner__nieve" aria-hidden="true">❄</span>
+      <div class="navidad-banner__regalo" aria-hidden="true"><svg><use href="#i-gift"/></svg></div>
+      <div class="navidad-banner__contenido">
+        <p>DOBLE NAVIDAD</p>
+        <h2 id="navidadTitulo">COMPRA 2 PARES Y AHORRA $30.000</h2>
+        <span>¡Ahora con pago contra entrega!</span>
+      </div>
+      <a class="btn navidad-banner__boton" href="#catalogo">Explorar colección</a>
+    </section>
+
     <!-- FIRST 10: promoción de apertura (la arma tienda.js con los cupos en vivo) -->
     <section class="f10" id="f10" aria-labelledby="f10T" hidden></section>
 
     <ul class="perks" aria-label="Por qué comprar en Punto Club">
       <li><svg aria-hidden="true"><use href="#i-truck"/></svg><span><b>Envíos a toda Colombia</b>Con número de guía</span></li>
-      <li><svg aria-hidden="true"><use href="#i-bolt"/></svg><span><b>Paga con QR o transferencia</b>Nequi, Bre-B y otros bancos</span></li>
+      <li><svg aria-hidden="true"><use href="#i-bolt"/></svg><span><b>Pago anticipado o contra entrega</b>QR, transferencia y más</span></li>
       <li><svg aria-hidden="true"><use href="#i-check"/></svg><span><b>Tus pedidos, guardados</b>Síguelos desde la app</span></li>
       <li><svg aria-hidden="true"><use href="#i-spark"/></svg><span><b>Retracto en 5 días</b>Compra con tranquilidad</span></li>
     </ul>
@@ -347,6 +358,18 @@
         <p class="hint" id="plazoNota" aria-live="polite">Elige el departamento para ver el plazo exacto de entrega.</p>
       </fieldset>
       <fieldset class="field">
+        <legend>Modalidad de pago</legend>
+        <div class="pay" id="modalidadOpts">
+          <label><input type="radio" name="modalidadPago" value="Anticipado" checked><b>Pago anticipado</b><small>Pagas los productos y el envío antes del despacho.</small></label>
+          <label><input type="radio" name="modalidadPago" value="Contraentrega"><b>Pago contra entrega</b><small>Pagas el envío antes; los productos al recibir.</small></label>
+        </div>
+        <div class="cod-aviso" id="codAviso" hidden>
+          <p>Para realizar un pedido contra entrega, debes pagar anticipadamente el costo del envío. El valor de tus productos será pagado al momento de recibirlos.</p>
+          <label class="consent"><input type="checkbox" id="codConsent"><span>Entiendo y acepto que debo pagar el envío por adelantado para que mi pedido sea despachado *</span></label>
+          <p class="err" id="codConsentError" role="alert" hidden></p>
+        </div>
+      </fieldset>
+      <fieldset class="field">
         <legend>Forma de pago</legend>
         <div class="pay" id="payOpts">
           <label><input type="radio" name="pago" value="Nequi" checked><b>Transferencia o QR</b><small id="payNequiTxt">Pagas desde la app de cualquier banco. Pagas todo ahora.</small></label>
@@ -453,7 +476,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="js/apertura.js?v=2"></script>
-<script src="js/tienda.js?v=42"></script>
+<script src="js/tienda.js?v=44"></script>
 <script src="js/pwa.js"></script>
 </body>
 </html>

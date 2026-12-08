@@ -8,6 +8,7 @@ const { precioEnvio } = require('../lib/envios');
 const { wompiReady } = require('../lib/wompi');
 const { sanitize: sanitizeCuentas } = require('../lib/cuentas');
 const promoApertura = require('../lib/promo-apertura');
+const navidad = require('../lib/navidad');
 
 /* ------------------------------------------------------------------ */
 /*  Productos: camelCase (panel) ↔ snake_case (base de datos)          */
@@ -241,6 +242,8 @@ module.exports = async (req, res) => {
         heroHeadline: data.hero_headline, shippingNote: data.shipping_note,
         envioNacional: precioEnvio(data.envio_nacional), envioListo: Object.prototype.hasOwnProperty.call(data, 'envio_nacional'),
         pagos: sanitizeCuentas(data.pagos), pagosListo: Object.prototype.hasOwnProperty.call(data, 'pagos'),
+        dobleNavidad: data.doble_navidad || navidad.CONFIGURACION_INICIAL,
+        dobleNavidadLista: Object.prototype.hasOwnProperty.call(data, 'doble_navidad'),
         promoApertura: await promoApertura.estado(supabase).catch(() => null),
         wompi: { activo: wompiReady(), pruebas: /^pub_test_/.test(process.env.WOMPI_PUBLIC_KEY || ''), eventos: !!process.env.WOMPI_EVENTS_SECRET }
       });
@@ -251,6 +254,10 @@ module.exports = async (req, res) => {
       for (const [k, col] of Object.entries(map)) if (body[k] != null) update[col] = cleanText(body[k], 300);
       if (body.pagos != null) update.pagos = sanitizeCuentas(body.pagos);
       if (body.envioNacional != null && body.envioNacional !== '') update.envio_nacional = precioEnvio(body.envioNacional);
+      if (body.dobleNavidad != null) {
+        try { update.doble_navidad = navidad.configurar(body.dobleNavidad); }
+        catch (e) { return err(res, e.message, 400); }
+      }
       if (body.promoApertura != null) {
         const p = promoApertura.sanitize(body.promoApertura);
         const e = await promoApertura.estado(supabase);
@@ -269,6 +276,7 @@ module.exports = async (req, res) => {
       if (error && /envio_nacional/i.test(error.message)) return err(res, 'Falta preparar la base: ejecuta lib/migracion-punto-club-2026-11.sql en Supabase.', 500);
       if (error && /promo_apertura/i.test(error.message)) return err(res, 'Falta preparar la base: ejecuta lib/migracion-promo-apertura-2026-11.sql en Supabase.', 500);
       if (error && /pagos/i.test(error.message)) return err(res, 'Falta preparar la base: ejecuta lib/migracion-domicilios-2026-11.sql en Supabase.', 500);
+      if (error && /doble_navidad/i.test(error.message)) return err(res, 'Falta preparar la base: ejecuta lib/migracion-doble-navidad-2026-12.sql en Supabase.', 500);
       if (error) return err(res, error.message, 500);
       return ok(res, { ok: true });
     }
@@ -426,6 +434,8 @@ module.exports = async (req, res) => {
             ref: o.customer.pagoReportado.ref,
             cuenta: o.customer.pagoReportado.cuenta || '',
             at: o.customer.pagoReportado.at,
+            valorEsperado: o.customer.pagoReportado.valorEsperado || 0,
+            concepto: o.customer.pagoReportado.concepto || '',
             hasComprobante: !!o.customer.pagoReportado.comprobantePath
           }
         } : o.customer,
@@ -441,19 +451,53 @@ module.exports = async (req, res) => {
       const status = body.status != null ? (STATUSES.includes(body.status) ? body.status : null) : prev;
       if (!status) return err(res, 'Estado no válido', 400);
       if (status !== prev && !statusOk(status, o.customer)) return err(res, 'Ese estado es solo para pedidos con caja personalizada', 400);
+      const customerActual = o.customer || {};
+      const contraentrega = customerActual.modalidadPago === 'Contraentrega';
+      const pricingActual = o.pricing || customerActual.pricing || {};
+      const pagoEnvio = customerActual.pagoEnvio || {};
+      if (contraentrega && status !== 'Recibido' && status !== 'Cancelado') {
+        const envioSinCosto = Number(pricingActual.pagarAhora) === 0;
+        const pagoReportado = pagoEnvio.estado === 'reportado' && !!(customerActual.pagoReportado && customerActual.pagoReportado.comprobantePath);
+        const pagoEnLinea = customerActual.pago === 'MercadoPago' &&
+          customerActual.mercadopago && customerActual.mercadopago.estado === 'APPROVED';
+        const puedeConfirmar = envioSinCosto || pagoReportado || pagoEnLinea || pagoEnvio.estado === 'confirmado';
+        if (status === 'Pago confirmado' && !puedeConfirmar) {
+          return err(res, 'Verifica primero el pago anticipado del envío o espera su confirmación en Mercado Pago.', 409);
+        }
+        if (status !== 'Pago confirmado' && pagoEnvio.estado !== 'confirmado' && pagoEnvio.estado !== 'no_requerido') {
+          return err(res, 'No puedes preparar ni despachar este pedido hasta verificar el pago del envío.', 409);
+        }
+      }
       const at = nowIso();
+      const customerActualizado = { ...customerActual };
+      if (customerActual.pagoEnvio && status === 'Pago confirmado' && prev !== status) {
+        customerActualizado.pagoEnvio = {
+          ...pagoEnvio,
+          estado: contraentrega && Number(pricingActual.pagarAhora) === 0 ? 'no_requerido' : 'confirmado',
+          verificadoAt: at,
+          verificadoPor: 'administrador'
+        };
+      }
       const tracking = {
         history: status !== prev ? [...t.history, { status, at }] : t.history,
         guia: body.guia != null ? cleanText(body.guia, 60) : t.guia,
         transportadora: body.transportadora != null ? cleanText(body.transportadora, 60) : t.transportadora,
         nota: body.nota != null ? cleanText(body.nota, 400) : t.nota,
-        link: body.link != null ? linkOk(body.link) : t.link
+        link: body.link != null ? linkOk(body.link) : t.link,
+        salidaAt: status === 'Enviado' && prev !== status ? at : t.salidaAt || null
       };
       if (body.link && !tracking.link) return err(res, 'El enlace de rastreo debe empezar por https://', 400);
       if (status === 'Enviado' && !tracking.guia) return err(res, 'Para marcarlo como Enviado escribe el número de guía', 400);
-      let up = await supabase.from('orders').update({ status, tracking, updated_at: at }).eq('id', id).select().single();
+      const cambioCliente = !!customerActual.pagoEnvio && status === 'Pago confirmado' && prev !== status;
+      let up = await supabase.from('orders').update({
+        status, tracking, ...(cambioCliente ? { customer: customerActualizado } : {}), updated_at: at
+      }).eq('id', id).select().single();
       if (up.error && /tracking/i.test(up.error.message)) {
-        up = await supabase.from('orders').update({ status, customer: { ...o.customer, tracking }, updated_at: at }).eq('id', id).select().single();
+        up = await supabase.from('orders').update({
+          status,
+          customer: { ...customerActualizado, tracking },
+          updated_at: at
+        }).eq('id', id).select().single();
       }
       if (up.error) return err(res, up.error.message, 500);
       const d = up.data;

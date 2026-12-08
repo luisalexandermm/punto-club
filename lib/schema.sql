@@ -73,6 +73,7 @@ CREATE TABLE IF NOT EXISTS settings (
   hero_logo       TEXT DEFAULT '',
   hero_headline   TEXT DEFAULT 'Nike · Jordan · Adidas · Puma · New Balance',
   shipping_note   TEXT DEFAULT 'Envíos a toda Colombia · 2 a 5 días hábiles',
+  doble_navidad   JSONB DEFAULT '{"activa": true, "inicia": null, "vence": null}'::jsonb,
   admin_password  TEXT DEFAULT 'kairo2026',  -- ¡cámbiala desde el panel (Ajustes) apenas entres!
   updated_at      TIMESTAMPTZ DEFAULT NOW()
 );

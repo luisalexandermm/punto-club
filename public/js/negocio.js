@@ -32,7 +32,6 @@ window.NEGOCIO = {
 
   /* Condiciones comerciales que SOLO tú puedes definir */
   plazoEntrega: 'sin caja, de 1 a 10 días hábiles según el departamento (de 1 a 3 en Cali, Medellín, Bogotá y el Eje Cafetero); con caja personalizada, de 6 a 18 días hábiles, porque el par pasa por nuestro taller en Quibdó. Se cuentan desde que confirmamos el pago, y la tienda te muestra el plazo de tu departamento antes de pedir', // Debe coincidir con la tabla de lib/envios.js. Máximo legal: 30 días calendario
-  envioNacional: 25000,     // Valor del envío a toda Colombia. Debe coincidir con Panel → Ajustes → Envío nacional
   plazoCambioTallaDias: '', // Días para cambios de talla por gusto (voluntario). Vacío = [COMPLETAR]
 
   /* Empaque: el cliente elige al pedir. Debe coincidir con lib/empaque.js (el servidor cobra con ese valor) */
@@ -44,7 +43,7 @@ window.NEGOCIO = {
 
   /* Versión de las políticas. Si cambias los textos legales, cambia esta fecha:
      queda guardada junto a cada pedido como prueba de lo que aceptó el cliente. */
-  versionPoliticas: '2026-11-15'
+  versionPoliticas: '2026-12-01'
 };
 
 (function () {
@@ -62,7 +61,6 @@ window.NEGOCIO = {
 
   function valor(k) {
     if (k === 'whatsappLink') return 'https://wa.me/' + N.whatsapp;
-    if (k === 'envioNacional') return '$' + Number(N[k] || 0).toLocaleString('es-CO');
     if (k === 'fechaPoliticas') {
       var p = String(N.versionPoliticas).split('-');
       var meses = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];

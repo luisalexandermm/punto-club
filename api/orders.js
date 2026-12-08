@@ -9,15 +9,14 @@ const { priceCart } = require('../lib/pricing');
 const { loadEnvio, departamento, plazoEntrega } = require('../lib/envios');
 const { makeOrderNumber, clienteHash } = require('../lib/pedidos');
 const { sendWhatsApp, adminWhatsApp } = require('../lib/whatsapp');
-const { notifyAdmins } = require('../lib/push');
+const { notifyAdmins, notifyOrder, pushReady } = require('../lib/push');
 const { limitar, demasiados } = require('../lib/limite');
 const { empaqueDe, valorCaja } = require('../lib/empaque');
 const first10 = require('../lib/promo-apertura');
 const mp = require('../lib/mercadopago');
 
-/* Por ahora Punto Club solo hace envíos nacionales por transportadora y solo recibe
-   pagos por transferencia o QR (a Nequi o llave Bre-B). Wompi queda en pausa: su código
-   sigue en lib/wompi.js y api/wompi.js para los pedidos viejos que lo usaron. */
+/* Punto Club hace envíos nacionales por transportadora. El canal de pago y la modalidad
+   (anticipado o contraentrega) se validan por separado. Wompi queda para pedidos antiguos. */
 const ENTREGAS = ['Nacional'];
 /* "MercadoPago": pago en línea (tarjeta, PSE…) con Checkout Pro; solo si MP_ACCESS_TOKEN está configurado */
 const pagosActivos = () => mp.mpReady() ? ['Nequi', 'MercadoPago'] : ['Nequi'];
@@ -35,13 +34,16 @@ function receiptText(numero, items, customer, pricing) {
   const extra = [];
   if (pricing.promoSavings) extra.push(`Ahorro por promociones: -${money(pricing.promoSavings)}`);
   if (pricing.segunda) extra.push(`(incluye ${pricing.segunda.title}: -${money(pricing.segunda.savings)})`);
+  if (pricing.dobleNavidad) extra.push(`Doble Navidad: -${money(pricing.dobleNavidad.descuento)}`);
   if (pricing.coupon) extra.push(`Cupón ${pricing.coupon.code}: -${money(pricing.coupon.discount)}`);
   if (pricing.first10) extra.push(`Descuento FIRST 10 (apertura): -${money(pricing.first10.descuento)}`);
   extra.push(`Envío nacional: ${pricing.envio ? money(pricing.envio) : 'gratis'}`);
   if (pricing.caja) extra.push(`Caja personalizada: ${money(pricing.caja)}`);
-  const pago = customer.pago === 'MercadoPago'
-    ? `Pago en línea con Mercado Pago: ${money(pricing.pagarAhora)}.`
-    : `Pago por transferencia o QR: ${money(pricing.pagarAhora)}. Envíanos el comprobante.`;
+  const pago = customer.modalidadPago === 'Contraentrega'
+    ? `Contraentrega: paga ahora el envío (${money(pricing.pagarAhora)}) por ${customer.pago === 'MercadoPago' ? 'Mercado Pago' : 'transferencia o QR'}${customer.pago === 'Nequi' ? ' y envíanos el comprobante' : ''}. Pagarás ${money(pricing.saldoContraentrega)} de productos al recibir.`
+    : customer.pago === 'MercadoPago'
+      ? `Pago anticipado en Mercado Pago: ${money(pricing.pagarAhora)}.`
+      : `Pago anticipado por transferencia o QR: ${money(pricing.pagarAhora)}. Envíanos el comprobante.`;
   const entrega = `Envío a: ${customer.direccion}${customer.barrio ? ', ' + customer.barrio : ''}, ${customer.ciudad}, ${customer.departamento}`;
   return `Punto Club — Pedido ${numero}\n\n${lines}\n\n${extra.join('\n')}\nTotal: ${money(pricing.totalConEnvio)}\n${pago}\n` +
     `${entrega}\n` + (customer.empaque === 'Con caja'
@@ -58,6 +60,11 @@ module.exports = async (req, res) => {
   if (require('../lib/apertura').cerrada()) return err(res, 'La tienda todavía no abre. ¡Te esperamos en la gran apertura!', 403);
 
   const { items, customer: c = {}, consent = {}, coupon, cliente } = req.body || {};
+  const modalidadPago = c.modalidadPago == null ? 'Anticipado' : c.modalidadPago;
+  if (!['Anticipado', 'Contraentrega'].includes(modalidadPago)) return err(res, 'Elige una modalidad de pago válida.', 400);
+  if (modalidadPago === 'Contraentrega' && c.aceptaContraentrega !== true) {
+    return err(res, 'Debes aceptar el pago anticipado del envío para pedir contraentrega.', 400);
+  }
 
   /* 1. Consentimiento (obligatorio, casillas sin marcar por defecto) */
   if (consent.terminos !== true) return err(res, 'Debes aceptar los términos y condiciones', 400);
@@ -77,6 +84,7 @@ module.exports = async (req, res) => {
     departamento: departamento(c.departamento),
     notas: cleanText(c.notas, 500),
     pago: pagosActivos().includes(c.pago) ? c.pago : null,
+    modalidadPago,
     entrega: 'Nacional',
     empaque: empaqueDe(c.empaque)
   };
@@ -108,13 +116,23 @@ module.exports = async (req, res) => {
   const caja = valorCaja(customer.empaque, r.items);
   /* FIRST 10: si cumple, se reserva un cupo (se confirma cuando se confirme el pago).
      Solo descuenta sobre los productos: nunca sobre el envío ni la caja. No se acumula con cupones. */
-  const f10 = await first10.reservar(supabase, { telefono: customer.telefono, subtotal: r.subtotal, conCupon: !!r.coupon });
+  const f10 = await first10.reservar(supabase, {
+    telefono: customer.telefono, subtotal: r.subtotal,
+    conCupon: !!r.coupon || !!r.dobleNavidad
+  });
   const descF10 = f10.aplica ? Math.min(f10.valor, r.total) : 0;
   const totalProductos = r.total - descF10;
   const totalConEnvio = totalProductos + envio + caja;
-  const pagarAhora = totalConEnvio, saldoContraentrega = 0;
+  const pagarAhora = customer.modalidadPago === 'Contraentrega' ? envio : totalConEnvio;
+  const saldoContraentrega = customer.modalidadPago === 'Contraentrega' ? totalConEnvio - pagarAhora : 0;
+  customer.pagoEnvio = {
+    estado: customer.modalidadPago !== 'Contraentrega' ? 'incluido_en_pago' : pagarAhora === 0 ? 'no_requerido' : 'pendiente',
+    valor: envio,
+    metodo: customer.pago
+  };
   const pricing = {
     listSubtotal: r.listSubtotal, promoSavings: r.promoSavings, segunda: r.segunda, subtotal: r.subtotal,
+    dobleNavidad: r.dobleNavidad,
     coupon: r.coupon ? { code: r.coupon.code, description: r.coupon.description, discount: r.coupon.discount, freeShipping: r.coupon.freeShipping } : null,
     first10: descF10 ? { descuento: descF10 } : null,
     freeShipping: r.freeShipping, shippingPromo: r.shippingPromo,
@@ -177,12 +195,25 @@ module.exports = async (req, res) => {
     sendWhatsApp('+57' + customer.telefono, receipt)
   ]).catch(() => [false, false]);
 
+  if (pushReady()) {
+    const notificaciones = [
+      notifyOrder(supabase, { id: numero, customer, pricing }, 'Recibido', tracking),
+      ...(customer.modalidadPago === 'Contraentrega' && pagarAhora > 0
+        ? [notifyOrder(supabase, { id: numero, customer, pricing }, 'Pago de envío pendiente', tracking)]
+        : [])
+    ];
+    await Promise.all(notificaciones.map(p => Promise.resolve(p).catch(e => {
+      console.error('[push] aviso de pedido recibido:', e.message);
+      return 0;
+    })));
+  }
+
   /* 7. Aviso al celular de la tienda (notificación del sistema, suena aunque el panel esté cerrado) */
-  await notifyAdmins(supabase, { id: numero, customer, total: totalConEnvio }).catch(e => console.error('[push] aviso a la tienda:', e.message));
+  await notifyAdmins(supabase, { id: numero, customer, total: totalConEnvio, pricing }).catch(e => console.error('[push] aviso a la tienda:', e.message));
 
   ok(res, {
     ok: true, id: numero, numero, createdAt: now,
-    items: items_, pricing, pago: customer.pago,
+    items: items_, pricing, pago: customer.pago, modalidadPago: customer.modalidadPago,
     first10: f10.aplica ? { aplicado: true, descuento: descF10, horas: f10.horas } : { aplicado: false, mensaje: f10.mensaje || '' },
     checkoutUrl,
     adminNotified, customerNotified

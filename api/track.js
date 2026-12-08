@@ -108,6 +108,17 @@ module.exports = async (req, res) => {
         ...(uploadedPath ? { comprobantePath: uploadedPath, comprobanteMime: mime } : {})
       }
     };
+    if (customer.modalidadPago === 'Contraentrega') {
+      customer.pagoEnvio = {
+        ...(customer.pagoEnvio || {}),
+        estado: 'reportado',
+        valor: Number(pricing.pagarAhora) || 0,
+        metodo: customer.pago,
+        reportadoAt: at
+      };
+      customer.pagoReportado.valorEsperado = Number(pricing.pagarAhora) || 0;
+      customer.pagoReportado.concepto = 'Pago anticipado del envío';
+    }
     let up;
     try {
       up = await supabase.from('orders').update({ customer, tracking, updated_at: at }).eq('id', numero);
@@ -153,13 +164,14 @@ module.exports = async (req, res) => {
   ok(res, {
     numero: o.id, createdAt: o.created_at,
     pago: o.customer.pago || '', ciudad: o.customer.ciudad || '', departamento: o.customer.departamento || '',
+    modalidadPago: o.customer.modalidadPago || '', pagoEnvio: o.customer.pagoEnvio || null,
     nombre: String(o.customer.nombre || '').split(' ')[0],
     entrega: o.customer.entrega || '',
     empaque: o.customer.empaque || 'Sin caja',
     plazo: o.customer.plazo || '',
     direccion: o.customer.entrega === 'Recoger' ? 'Recoge en la tienda' : maskAddress(o.customer.direccion),
     status, statusLabel: status === 'Cancelado' ? 'Cancelado' : cur.label,
-    steps, guia: t.guia, transportadora: t.transportadora, nota: t.nota,
+    steps, guia: t.guia, transportadora: t.transportadora, salidaAt: t.salidaAt, nota: t.nota,
     pagoReportado: o.customer.pagoReportado ? {
       at: o.customer.pagoReportado.at,
       hasComprobante: !!o.customer.pagoReportado.comprobantePath,
@@ -170,6 +182,7 @@ module.exports = async (req, res) => {
     couponCode: pricing.coupon ? pricing.coupon.code : '',
     first10: pricing.first10 ? pricing.first10.descuento : 0,
     promoSavings: pricing.promoSavings || 0,
+    dobleNavidad: pricing.dobleNavidad || null,
     envio: pricing.envio != null ? pricing.envio : null,
     caja: pricing.caja || 0,
     total: pricing.total != null ? pricing.total : o.total,

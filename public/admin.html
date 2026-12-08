@@ -15,8 +15,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#0e0e0e">
 <link rel="stylesheet" href="/css/fonts.css">
-<link rel="stylesheet" href="/css/admin.css?v=18">
-<script src="/js/negocio.js?v=5"></script>
+<link rel="stylesheet" href="/css/admin.css?v=19">
+<script src="/js/negocio.js?v=6"></script>
 </head>
 <body>
 <a class="skip-link" href="#main">Saltar al contenido</a>
@@ -190,6 +190,17 @@
         <div class="field"><label for="envioVal">Valor del envío a toda Colombia</label><input id="envioVal" type="number" inputmode="numeric" min="0" max="100000" step="500" aria-describedby="envioVal-h"><small id="envioVal-h">Entre $0 y $100.000. Pon 0 si el envío es gratis para todos.</small></div>
         <button class="btn btn-primary" type="submit">Guardar envío</button>
       </form>
+      <form class="panel dom-panel" id="navidadForm" novalidate>
+        <h2>🎄 Doble Navidad</h2>
+        <p class="hint">Descuento automático de $30.000 por cada dos pares de la categoría Tenis. Se pueden combinar modelos, colores y tallas; no se acumula con cupones ni FIRST 10. No descuenta el envío.</p>
+        <p class="ref-box" id="navidadWarn" hidden>Para activar la promoción, ejecuta <code>lib/migracion-doble-navidad-2026-12.sql</code> en Supabase → SQL Editor.</p>
+        <label class="check"><input type="checkbox" id="navidadOn"> Doble Navidad activa</label>
+        <div class="navidad-grid">
+          <div class="field"><label for="navidadInicia">Vigente desde (hora Colombia)</label><input id="navidadInicia" type="datetime-local"></div>
+          <div class="field"><label for="navidadVence">Vigente hasta (hora Colombia)</label><input id="navidadVence" type="datetime-local"></div>
+        </div>
+        <button class="btn btn-primary" type="submit">Guardar Doble Navidad</button>
+      </form>
       <form class="panel dom-panel" id="apForm" novalidate>
         <h2>🎟️ FIRST 10 · Promo de apertura</h2>
         <p class="hint">Los primeros clientes con <b>pago confirmado</b> reciben un descuento automático en su compra, sin código, si sus productos suman la compra mínima. No aplica al envío ni a la caja, no se acumula con cupones y es uno por cliente (por celular).<br>Al registrar el pedido se <b>reserva</b> un cupo; se <b>confirma</b> cuando pasas el pedido a “Pago confirmado”. Si cancelas el pedido, o el cliente no reporta su pago en las horas de reserva, el cupo se libera. Cuando se confirma el último, la tienda muestra <b>FIRST 10 AGOTADO</b>.</p>
@@ -295,6 +306,6 @@
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="/js/admin.js?v=33"></script>
+<script src="/js/admin.js?v=35"></script>
 </body>
 </html>

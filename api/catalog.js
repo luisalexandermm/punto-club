@@ -5,6 +5,7 @@ const supabase = require('../lib/supabase');
 const { ok, err, allowCors, checkToken } = require('../lib/helpers');
 const { productPrice, isLive, productLive } = require('../lib/pricing');
 const { precioEnvio, DEPARTAMENTOS, tablaPlazos } = require('../lib/envios');
+const navidad = require('../lib/navidad');
 
 module.exports = async (req, res) => {
   allowCors(res);
@@ -117,6 +118,7 @@ module.exports = async (req, res) => {
       pagos: require('../lib/cuentas').sanitize(settings.pagos),
       // FIRST 10: { cupos, disponibles, confirmados, reservados, valor, minimo, horas, agotado } o null si está apagada
       promoApertura: await require('../lib/promo-apertura').publico(supabase),
+      dobleNavidad: navidad.publico(settings.doble_navidad),
       previa: previa ? apertura : undefined
     },
     products: liveProducts.map(mapProduct),

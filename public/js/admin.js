@@ -8,7 +8,7 @@
   var D = { products: [], orders: [], pqrs: [], settings: {}, promos: [], coupons: [], announcements: [] };
   var knownOrderIds = null;
   var ALL_SIZES = [33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46];
-  var STEPS = ['Recibido', 'Pago confirmado', 'Hacia el taller', 'En preparación', 'Enviado', 'Entregado'];
+  var STEPS = ['Recibido', 'Pago confirmado', 'Hacia el taller', 'En preparación', 'Listo para salir', 'Enviado', 'Entregado'];
   /* "Hacia el taller" solo aplica a pedidos con caja (Cali → taller de Quibdó) */
   function stepsDe(c) { return (c || {}).empaque === 'Con caja' ? STEPS : STEPS.filter(function (k) { return k !== 'Hacia el taller'; }); }
   var STATUSES = STEPS.concat(['Cancelado']);
@@ -260,7 +260,7 @@
     var reported = D.orders.filter(function (o) { return o.status === 'Recibido' && o.customer && o.customer.pagoReportado; }).length;
     $('statsGrid').innerHTML = [
       { v: waitingPay, l: 'Pedidos por confirmar pago' }, { v: reported, l: 'Con pago reportado' },
-      { v: D.orders.filter(function (o) { return o.status === 'En preparación' || o.status === 'Pago confirmado' || o.status === 'Hacia el taller'; }).length, l: 'Por preparar' },
+      { v: D.orders.filter(function (o) { return o.status === 'En preparación' || o.status === 'Listo para salir' || o.status === 'Pago confirmado' || o.status === 'Hacia el taller'; }).length, l: 'Por preparar' },
       { v: D.orders.filter(function (o) { return o.status === 'Enviado'; }).length, l: 'Envíos en camino' },
       { v: s.activeProducts != null ? s.activeProducts : D.products.filter(function (p) { return p.active !== false; }).length, l: 'Productos visibles' },
       { v: money(s.revenue || 0), l: 'Total pedidos (sin cancelados)' }, { v: s.pqrPending || 0, l: 'PQR sin responder' }
@@ -416,7 +416,7 @@
   /* Nombre de cada estado según cómo se entrega y se paga (el valor guardado no cambia) */
   function stateLabel(k, c) {
     c = c || {};
-    if (k === 'Pago confirmado' && c.pago === 'Contraentrega') return 'Anticipo confirmado';
+    if (k === 'Pago confirmado' && (c.modalidadPago === 'Contraentrega' || c.pago === 'Contraentrega')) return 'Anticipo confirmado';
     if (k === 'Pago confirmado' && c.pago === 'En tienda') return 'Pedido separado';
     if (k === 'Hacia el taller') return 'En camino a nuestro taller';
     if (k === 'En preparación' && c.empaque === 'Con caja') return 'Personalizando tu caja';
@@ -437,7 +437,8 @@
     var s = o.status, rep = o.customer && o.customer.pagoReportado;
     var cls = s === 'Cancelado' ? 'bad' : s === 'Recibido' ? (rep ? 'lime' : 'warn') : s === 'Entregado' ? 'on' : 'off';
     var c = o.customer || {}, sep = c.pago === 'En tienda';
-    var label = s === 'Recibido' ? (rep ? 'Pago reportado' : sep ? 'Separado: confirmar' : c.pago === 'Wompi' || c.pago === 'MercadoPago' ? 'Esperando pago en línea' : 'Esperando pago') : stateLabel(s, c);
+    var pendienteEnvio = c.modalidadPago === 'Contraentrega' && c.pagoEnvio && c.pagoEnvio.estado === 'reportado';
+    var label = s === 'Recibido' ? (pendienteEnvio ? 'Pago de envío por verificar' : rep ? 'Pago reportado' : sep ? 'Separado: confirmar' : c.pago === 'Wompi' || c.pago === 'MercadoPago' ? 'Esperando pago en línea' : 'Esperando pago') : stateLabel(s, c);
     return '<span class="pill ' + cls + '">' + esc(label) + '</span>';
   }
 
@@ -459,7 +460,7 @@
     if (ordFilter === 'todos') return true;
     if (ordFilter === 'activos') return ['Entregado', 'Cancelado'].indexOf(o.status) < 0;
     if (ordFilter === 'pago') return o.status === 'Recibido';
-    if (ordFilter === 'despachar') return o.status === 'Pago confirmado' || o.status === 'Hacia el taller' || o.status === 'En preparación';
+    if (ordFilter === 'despachar') return o.status === 'Pago confirmado' || o.status === 'Hacia el taller' || o.status === 'En preparación' || o.status === 'Listo para salir';
     var ent = (o.customer || {}).entrega, vivo = ['Entregado', 'Cancelado'].indexOf(o.status) < 0;
     if (ordFilter === 'recoger') return vivo && ent === 'Recoger';
     if (ordFilter === 'domicilio') return vivo && ent === 'Domicilio';
@@ -484,10 +485,11 @@
     var c = o.customer || {}, t = o.tracking || {}, pr = o.pricing || {}, link = trackLink(o);
     var hola = 'Hola ' + (nom || '') + ', ';
     switch (o.status) {
-      case 'Recibido': return ['Avisar: recibimos el pedido', hola + 'recibimos tu pedido ' + o.id + ' en Punto Club. Para confirmarlo paga ' + money(pr.pagarAhora || o.total) + ' por QR o transferencia y envíanos el comprobante. Sigue tu pedido aquí: ' + link];
-      case 'Pago confirmado': return ['Avisar: pago confirmado', hola + '¡confirmamos el pago de tu pedido ' + o.id + '! 💚 ' + (c.empaque === 'Con caja' ? 'Muy pronto tu par sale hacia nuestro taller en Quibdó, donde personalizamos tu caja 🎁, y de ahí sale hacia ' : 'Ya lo estamos alistando para enviarlo a ') + (c.ciudad || 'tu ciudad') + '.' + (c.plazo ? ' Te llega en unos ' + c.plazo + '.' : '') + ' Sigue cada paso aquí: ' + link + first10Txt(o)];
+      case 'Recibido': return ['Avisar: recibimos el pedido', hola + 'recibimos tu pedido ' + o.id + ' en Punto Club. ' + (c.modalidadPago === 'Contraentrega' ? 'Para despacharlo, paga ' + money(pr.pagarAhora) + ' del envío por ' + (c.pago === 'MercadoPago' ? 'Mercado Pago' : 'QR o transferencia') + (c.pago === 'Nequi' ? ' y envíanos el comprobante. Pagarás ' + money(pr.saldoContraentrega) + ' de productos al recibir.' : '. Pagarás ' + money(pr.saldoContraentrega) + ' de productos al recibir.') : 'Para confirmarlo paga ' + money(pr.pagarAhora || o.total) + ' por QR o transferencia y envíanos el comprobante.') + ' Sigue tu pedido aquí: ' + link];
+      case 'Pago confirmado': return ['Avisar: pago confirmado', hola + (c.modalidadPago === 'Contraentrega' ? 'verificamos el pago anticipado del envío de tu pedido ' + o.id + '. Pagarás ' + money(pr.saldoContraentrega) + ' al recibir.' : '¡confirmamos el pago de tu pedido ' + o.id + '! 💚 ' + (c.empaque === 'Con caja' ? 'Muy pronto tu par sale hacia nuestro taller en Quibdó, donde personalizamos tu caja 🎁, y de ahí sale hacia ' : 'Ya lo estamos alistando para enviarlo a ') + (c.ciudad || 'tu ciudad') + '.' + (c.plazo ? ' Te llega en unos ' + c.plazo + '.' : '')) + ' Sigue cada paso aquí: ' + link + first10Txt(o)];
       case 'Hacia el taller': return ['Avisar: va hacia el taller', hola + 'tu pedido ' + o.id + ' va camino a nuestro taller en Quibdó 🚚, donde lo empacamos en su caja personalizada 🎁. Te avisamos cuando salga hacia ti. Síguelo aquí: ' + link];
       case 'En preparación': return ['Avisar: en preparación', hola + 'tu pedido ' + o.id + (c.empaque === 'Con caja' ? ' ya llegó a nuestro taller y se está empacando en su caja personalizada 🎁' : ' se está empacando en bolsa protectora 📦') + '. Apenas salga te enviamos el número de guía. Síguelo aquí: ' + link];
+      case 'Listo para salir': return ['Avisar: listo para salir', hola + 'tu pedido ' + o.id + ' ya está listo para salir. Pronto te enviaremos la transportadora y el número de guía. Síguelo aquí: ' + link];
       case 'Enviado': return ['Avisar: enviado con guía', hola + '¡tu pedido ' + o.id + (c.empaque === 'Con caja' ? ' ya salió de nuestro taller 🎁 y' : '') + ' va en camino a ' + (c.ciudad || 'tu ciudad') + '! 🚚' + (t.guia ? ' Transportadora: ' + (t.transportadora || '—') + '. Número de guía: ' + t.guia + '.' : '') + (t.link ? ' Rastréalo aquí: ' + t.link : '') + ' También lo ves en: ' + link];
       case 'Entregado': return ['Avisar: entregado', hola + 'tu pedido ' + o.id + ' aparece como entregado 🎉. ¡Gracias por comprar en Punto Club! Si algo no está bien, escríbenos por aquí.'];
       case 'Cancelado': return ['Avisar: cancelado', hola + 'tu pedido ' + o.id + ' fue cancelado. Si tienes dudas o quieres hacerlo de nuevo, escríbenos por aquí.'];
@@ -524,13 +526,14 @@
       if (pr.subtotal != null) {
         lines = '<div class="money-lines">' +
           (pr.promoSavings ? '<div><span>Ahorro por promociones</span><span>-' + money(pr.promoSavings) + '</span></div>' : '') +
+          (pr.dobleNavidad ? '<div><span>Doble Navidad · ' + (pr.dobleNavidad.pares || 1) + ' pareja(s)</span><span>-' + money(pr.dobleNavidad.descuento) + '</span></div>' : '') +
           (pr.coupon && pr.coupon.discount ? '<div><span>Cupón ' + esc(pr.coupon.code) + '</span><span>-' + money(pr.coupon.discount) + '</span></div>' : '') +
           (pr.first10 ? '<div><span>Descuento FIRST 10</span><span>-' + money(pr.first10.descuento) + '</span></div>' : '') +
           '<div><span>' + (c.entrega === 'Recoger' ? 'Recoge en la tienda' : c.entrega === 'Domicilio' ? 'Domicilio' + (c.barrio ? ' (' + esc(c.barrio) + ')' : '') : c.entrega === 'Nacional' ? 'Envío nacional' : 'Envío') + '</span><span>' + (pr.envio ? money(pr.envio) : 'Gratis') + '</span></div>' +
           (pr.caja ? '<div><span>Caja personalizada</span><span>' + money(pr.caja) + '</span></div>' : '') +
           '<div class="money-lines__total"><b>Total</b><b>' + money(pr.totalConEnvio != null ? pr.totalConEnvio : o.total) + '</b></div>' +
           (c.pago === 'En tienda' ? '<div><span>Cobrar al recoger</span><span>' + money(pr.saldoContraentrega) + '</span></div>' :
-          c.pago === 'Contraentrega' ? '<div><span>Domicilio por transferencia</span><span>' + money(pr.pagarAhora) + '</span></div><div><span>Cobrar al entregar</span><span>' + money(pr.saldoContraentrega) + '</span></div>' : '<div><span>' + (c.pago === 'Wompi' ? 'Pago en línea (Wompi)' : 'Debe llegar a tu cuenta') + '</span><span>' + money(pr.pagarAhora) + '</span></div>') +
+          c.modalidadPago === 'Contraentrega' || c.pago === 'Contraentrega' ? '<div><span>Envío pagado ahora</span><span>' + money(pr.pagarAhora) + '</span></div><div><span>Cobrar al recibir</span><span>' + money(pr.saldoContraentrega) + '</span></div>' : '<div><span>' + (c.pago === 'Wompi' ? 'Pago en línea (Wompi)' : 'Debe llegar a tu cuenta') + '</span><span>' + money(pr.pagarAhora) + '</span></div>') +
           '</div>';
       }
       var nom = (c.nombre || '').split(' ')[0];
@@ -577,7 +580,8 @@
         (c.mercadopago ? '<p class="ref-box"><b>Mercado Pago: ' + esc((WOMPI_TXT[c.mercadopago.estado] || c.mercadopago.estado || '').replace('revisar en Wompi', 'revisar en Mercado Pago')) + '</b>' + (c.mercadopago.metodo ? ' · ' + esc(c.mercadopago.metodo) : '') + (c.mercadopago.valor ? ' · ' + money(c.mercadopago.valor) : '') + ' <small>(' + fdate(c.mercadopago.at) + ')</small><br>Orden ' + esc(c.mercadopago.orderId || '') + (c.mercadopago.estado === 'APPROVED' ? '' : '<br>Si el cliente dice que ya pagó, revisa en tu cuenta de Mercado Pago antes de confirmar.') + '</p>' : '') +
         (c.wompi ? '<p class="ref-box"><b>Wompi: ' + esc(WOMPI_TXT[c.wompi.status] || c.wompi.status) + '</b>' + (c.wompi.metodo ? ' · ' + esc(c.wompi.metodo) : '') + ' · ' + money(c.wompi.valor) + ' <small>(' + fdate(c.wompi.at) + ')</small><br>Transacción ' + esc(c.wompi.transactionId) + ' · Ref. ' + esc(c.wompi.reference) + '</p>' : '') +
         ((o.pricing || {}).first10 ? '<p class="ref-box">🎟️ <b>FIRST 10</b> · descuento de ' + money(o.pricing.first10.descuento) + ' · ' + (o.status === 'Cancelado' ? 'cupo liberado (pedido cancelado)' : o.status === 'Recibido' ? 'cupo <b>reservado</b>: se confirma cuando confirmes el pago' : 'cupo <b>confirmado</b>') + '</p>' : '') +
-        (c.pagoReportado ? '<p class="ref-box"><b>El cliente reportó su pago</b>' + (c.pagoReportado.ref ? ' · Referencia: ' + esc(c.pagoReportado.ref) : '') + ' <small>(' + fdate(c.pagoReportado.at) + ')</small><br>Revisa que el pago llegó a tu cuenta antes de confirmar.' + (c.pagoReportado.cuenta ? ' El cliente dice que pagó a: <b>' + esc(c.pagoReportado.cuenta) + '</b>.' : '') + '' + (c.pagoReportado.hasComprobante ? ' <button class="btn btn-line btn-sm" type="button" data-proof="' + esc(o.id) + '">Ver foto del comprobante</button>' : '') + '</p>' : '') +
+        (c.pagoReportado ? '<p class="ref-box"><b>El cliente reportó ' + (c.modalidadPago === 'Contraentrega' ? 'el pago del envío' : 'su pago') + '</b>' + (c.pagoReportado.ref ? ' · Referencia: ' + esc(c.pagoReportado.ref) : '') + ' <small>(' + fdate(c.pagoReportado.at) + ')</small><br>Revisa que el dinero llegó a tu cuenta antes de confirmar.' + (c.pagoReportado.cuenta ? ' El cliente dice que pagó a: <b>' + esc(c.pagoReportado.cuenta) + '</b>.' : '') + (c.pagoReportado.valorEsperado ? ' Valor esperado: <b>' + money(c.pagoReportado.valorEsperado) + '</b>.' : '') + (c.pagoReportado.hasComprobante ? ' <button class="btn btn-line btn-sm" type="button" data-proof="' + esc(o.id) + '">Ver foto del comprobante</button>' : '') + '</p>' : '') +
+        (c.modalidadPago === 'Contraentrega' ? '<p class="ref-box"><b>Contraentrega · Pago del envío: ' + (c.pagoEnvio && c.pagoEnvio.estado === 'confirmado' ? 'confirmado' : c.pagoEnvio && c.pagoEnvio.estado === 'no_requerido' ? 'no requerido (envío gratis)' : c.pagoEnvio && c.pagoEnvio.estado === 'reportado' ? 'comprobante recibido, pendiente de verificación' : 'pendiente') + '</b><br>Canal: ' + esc(PAGO_TXT[c.pago] || c.pago || '') + ' · Envío: ' + money(pr.envio) + ' · Por cobrar al recibir: ' + money(pr.saldoContraentrega) + '</p>' : '') +
         '<div class="ocard__grid">' +
           '<section class="osec osec--envio" aria-label="Datos de envío">' +
             '<div class="osec__head"><h3>Datos de envío</h3>' + (c.entrega !== 'Recoger' ? '<button type="button" class="btn btn-line btn-sm" data-copyship="' + esc(o.id) + '">' + ICON_COPY + 'Copiar para la guía</button>' : '') + '</div>' +
@@ -586,12 +590,14 @@
           '<section class="osec" aria-label="Productos y pago">' +
             '<div class="osec__head"><h3>Productos</h3><span class="osec__meta">' + fdate(o.created_at) + '</span></div>' +
             '<ul class="oitems">' + items + '</ul>' + lines +
-            '<div class="order-meta">' + entregaPill(c) + '<span class="pill off">' + esc(PAGO_TXT[c.pago] || c.pago || 'Sin método') + '</span>' + (pr.coupon ? '<span class="pill off">Cupón ' + esc(pr.coupon.code) + '</span>' : '') + (pr.first10 ? '<span class="pill lime">🎟️ FIRST 10</span>' : '') + (c.empaque === 'Con caja' ? '<span class="pill lime">🎁 Con caja personalizada</span>' : '<span class="pill warn">Sin caja</span>') + '</div>' +
+            '<div class="order-meta">' + entregaPill(c) + '<span class="pill off">' + (c.modalidadPago === 'Contraentrega' ? 'Contra entrega · ' : 'Pago anticipado · ') + esc(PAGO_TXT[c.pago] || c.pago || '') + '</span>' +
+            (pr.dobleNavidad ? '<span class="pill lime">🎄 Doble Navidad</span>' : '') + (pr.coupon ? '<span class="pill off">Cupón ' + esc(pr.coupon.code) + '</span>' : '') + (pr.first10 ? '<span class="pill lime">🎟️ FIRST 10</span>' : '') + (c.empaque === 'Con caja' ? '<span class="pill lime">🎁 Con caja personalizada</span>' : '<span class="pill warn">Sin caja</span>') + '</div>' +
           '</section>' +
         '</div>' +
         '<section class="osec osec--track" aria-label="Seguimiento">' +
         '<div class="osec__head"><h3>Seguimiento</h3></div>' +
         '<ol class="timeline" aria-label="Seguimiento del pedido">' + steps.map(function (s) { return '<li class="' + s.state + '">' + esc(s.label) + (s.at ? '<small>' + fdate(s.at) + '</small>' : '') + '</li>'; }).join('') + '</ol>' +
+        (t.salidaAt ? '<p class="hint">Hora de salida registrada: <b>' + fdate(t.salidaAt) + '</b>' + (t.transportadora ? ' · ' + esc(t.transportadora) : '') + (t.guia ? ' · Guía ' + esc(t.guia) : '') + '</p>' : '') +
         '<form class="tl-form" data-track="' + esc(o.id) + '">' +
         '<div class="field"><label for="st-' + esc(o.id) + '">Estado</label><select id="st-' + esc(o.id) + '" name="status">' + stepsDe(c).concat(['Cancelado']).map(function (s) { return '<option value="' + s + '"' + (o.status === s ? ' selected' : '') + '>' + esc(stateLabel(s, c)) + '</option>'; }).join('') + '</select></div>' +
         (isLocal ? '<input type="hidden" name="guia" value="' + esc(t.guia || '') + '">' : '<div class="field"><label for="gu-' + esc(o.id) + '">Número de guía</label><input id="gu-' + esc(o.id) + '" name="guia" value="' + esc(t.guia || '') + '" maxlength="60"></div>') +
@@ -1142,7 +1148,33 @@
   });
 
   /* ---------------- ajustes ---------------- */
-  function fillSettings() { var s = D.settings || {}; $('sWa').value = s.whatsapp || ''; $('sShip').value = s.shippingNote || ''; fillEnvio(); fillAccounts(); fillPromoAp(); if (N.pintar) N.pintar(); }
+  function fillSettings() { var s = D.settings || {}; $('sWa').value = s.whatsapp || ''; $('sShip').value = s.shippingNote || ''; fillEnvio(); fillDobleNavidad(); fillAccounts(); fillPromoAp(); if (N.pintar) N.pintar(); }
+
+  function valorFechaColombia(valor) {
+    if (!valor) return '';
+    var fecha = new Date(valor);
+    if (Number.isNaN(fecha.getTime())) return '';
+    return fecha.toLocaleString('sv-SE', { timeZone: 'America/Bogota' }).slice(0, 16).replace(' ', 'T');
+  }
+  function fillDobleNavidad() {
+    var s = D.settings || {}, p = s.dobleNavidad || {};
+    $('navidadWarn').hidden = !!s.dobleNavidadLista;
+    $('navidadOn').checked = p.activa === true;
+    $('navidadInicia').value = valorFechaColombia(p.inicia);
+    $('navidadVence').value = valorFechaColombia(p.vence);
+  }
+  $('navidadForm').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var inicia = $('navidadInicia').value, vence = $('navidadVence').value;
+    if (inicia && vence && new Date(vence) < new Date(inicia)) { toast('La fecha final debe ser posterior a la inicial.', 4500); return; }
+    function fechaIsoColombia(valor) { return valor ? new Date(valor + ':00-05:00').toISOString() : null; }
+    var promo = { activa: $('navidadOn').checked, inicia: fechaIsoColombia(inicia), vence: fechaIsoColombia(vence) };
+    try {
+      await api('/admin/settings', { method: 'PUT', body: { dobleNavidad: promo } });
+      await loadAll();
+      toast(promo.activa ? 'Doble Navidad activa 🎄' : 'Doble Navidad guardada (apagada)');
+    } catch (err) { toast(err.message, 6000); }
+  });
 
   /* ---------------- FIRST 10: los primeros N clientes con pago confirmado tienen descuento automático ---------------- */
   function fillPromoAp() {

@@ -21,6 +21,7 @@ module.exports = async (req, res) => {
     if (r.couponError && /no existe/.test(r.error)) await anotar(supabase, 'cupon-fallo', quien);
     return err(res, r.error, r.status || 400);
   }
+  if (r.couponNotAllowed || !r.coupon) return err(res, 'Doble Navidad no se acumula con cupones. El descuento se aplica automáticamente.', 409);
   ok(res, {
     code: r.coupon.code, description: r.coupon.description, type: r.coupon.type,
     discount: r.coupon.discount, freeShipping: r.coupon.freeShipping, // solo si el CUPÓN da envío gratis

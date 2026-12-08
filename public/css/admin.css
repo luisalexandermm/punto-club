@@ -2031,3 +2031,4 @@ mark.pendiente {
 .ap-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0 14px; margin-top: 12px; }
 .ap-list { list-style: none; margin: 4px 0 14px; padding: 0; display: grid; gap: 6px; font-size: .88rem; }
 .ap-list li { padding: 8px 10px; border-radius: 10px; background: rgba(0, 0, 0, .04); }
+.navidad-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0 14px; margin-top: 12px; }

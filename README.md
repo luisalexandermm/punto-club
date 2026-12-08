@@ -24,12 +24,19 @@ Tienda en HTML/CSS/JS, funciones serverless en `api/` (Vercel) y base de datos e
 - **Números de pedido nuevos** `PC-AAAAMMDD-####`. Los pedidos viejos `KS-…` siguen funcionando en el seguimiento, el recibo y Mis pedidos.
 - **Solo envíos nacionales** por transportadora, con **tarifa fija** (por defecto $25.000) que se edita en **Panel → Ajustes → Envío nacional**. Las promociones y cupones de envío gratis siguen aplicando.
   - El cliente escribe departamento (lista de los 32 + Bogotá), ciudad o municipio, dirección y barrio (opcional). La **cédula ahora es obligatoria** porque la pide la transportadora.
-  - Se quitaron “Recoger en la tienda”, “Domicilio en Quibdó”, la contraentrega y “separar y pagar al recoger”. Los pedidos viejos con esas opciones se siguen viendo bien en el panel y en Mis pedidos.
+  - Se quitaron “Recoger en la tienda”, “Domicilio en Quibdó” y “separar y pagar al recoger”. Los pedidos viejos con esas opciones se siguen viendo bien en el panel y en Mis pedidos.
   - El código de domicilios por barrio (`lib/domicilios.js`, `lib/barrios-quibdo.js`) se borró; si algún día vuelven las entregas en Quibdó, está en el historial de git (commit `133ceda`).
-- **Pago solo por transferencia o QR a Nequi o llave Bre-B.** El cliente paga desde la app de cualquier banco. En **Panel → Ajustes → Cuentas para recibir pagos** solo se pueden elegir Nequi o Bre-B; las cuentas de otros bancos guardadas antes ya no se muestran.
+- **Pago anticipado y contra entrega.** El pago anticipado admite transferencia/QR y Mercado Pago si está habilitado. En contraentrega se anticipa el envío configurado en el panel y el saldo se paga al recibir.
 - **Wompi sigue en pausa**: aunque tenga llaves en Vercel, la tienda no lo ofrece. Su código (`lib/wompi.js`, `api/wompi.js`) se dejó para los pedidos viejos y por si se reactiva (habría que volver a agregar `'Wompi'` a `PAGOS` en `api/orders.js` y quitar `wompi: false` en `api/catalog.js`).
 - **Base de datos:** ejecuta `lib/migracion-punto-club-2026-11.sql` en el editor SQL de Supabase (agrega `settings.envio_nacional` y cambia el nombre de la tienda). Mientras no la ejecutes, el envío cuesta $25.000 y el panel avisa que falta.
-- **Políticas:** los términos, la política de datos y la de cambios se ajustaron (sin contraentrega, cédula obligatoria) y `versionPoliticas` pasó a `2026-11-11` en `public/js/negocio.js`. Si cambias el valor del envío en el panel, cámbialo también en `envioNacional` de ese archivo (es el que aparece en los términos).
+- **Políticas:** los términos se actualizaron para explicar el anticipo del envío y Doble Navidad; `versionPoliticas` pasó a `2026-12-01` en `public/js/negocio.js`. La tarifa vigente se obtiene desde los ajustes del servidor y se muestra antes de confirmar el pedido.
+
+### Doble Navidad y pago contra entrega
+- Doble Navidad descuenta **$30.000 COP por cada dos pares de la categoría Tenis**, incluso si son modelos, colores o tallas distintos. El servidor calcula el descuento; no afecta el envío ni se acumula con cupones o FIRST 10.
+- En el checkout se puede elegir pago anticipado o contra entrega. En contraentrega se paga primero la tarifa de envío configurada en **Panel → Ajustes → Envío nacional**; los productos y el empaque se cobran al recibir. La aceptación del anticipo es obligatoria y el servidor impide preparar o despachar el pedido si no se verificó ese pago.
+- Las transferencias/QR siguen usando el comprobante existente; Mercado Pago, si está habilitado, procesa solamente el valor que corresponde pagar ahora. El panel muestra el estado del anticipo, el comprobante, el descuento, el saldo por cobrar y la hora de salida junto con la guía y transportadora.
+- **Panel → Ajustes → Doble Navidad** permite activar o apagar la promoción y configurar su inicio y fin en hora de Colombia. El banner de la tienda aparece cuando la promoción está vigente.
+- **Base de datos:** ejecuta `lib/migracion-doble-navidad-2026-12.sql` en Supabase antes de activar la campaña.
 
 ### Seguimiento animado, guía de la transportadora y avisos al celular (11 de noviembre de 2026)
 - **Mis pedidos se anima**: cada etapa tiene su ilustración (la caja salta mientras se prepara, el camión avanza cuando va en camino, un check con ondas al entregar), la línea de tiempo se va llenando paso a paso y la barra de progreso crece. Si el pedido cambió desde la última vez, la tarjeta se marca con **Novedad** y sale un aviso. Todo respeta “reducir movimiento” del celular.
@@ -82,7 +89,7 @@ Tienda en HTML/CSS/JS, funciones serverless en `api/` (Vercel) y base de datos e
 - **PQR:** si aparece “Could not find the table 'public.pqrs'”, ejecuta `lib/migracion-legal-2026-09.sql` en el editor SQL de Supabase.
 
 ## Instalación
-1. En Supabase → SQL Editor ejecuta, en orden: `lib/schema.sql` (solo si es una base nueva), `lib/migracion-legal-2026-09.sql`, `lib/migracion-promos-2026-10.sql`, `lib/migracion-pedidos-2026-10b.sql` (también crea el bucket privado para las fotos de comprobantes), `lib/migracion-domicilios-2026-11.sql` (cuentas de pago) y `lib/migracion-punto-club-2026-11.sql` (envío nacional).
+1. En Supabase → SQL Editor ejecuta, en orden: `lib/schema.sql` (solo si es una base nueva), `lib/migracion-legal-2026-09.sql`, `lib/migracion-promos-2026-10.sql`, `lib/migracion-pedidos-2026-10b.sql` (también crea el bucket privado para las fotos de comprobantes), `lib/migracion-domicilios-2026-11.sql` (cuentas de pago), `lib/migracion-punto-club-2026-11.sql` (envío nacional) y `lib/migracion-doble-navidad-2026-12.sql`.
 2. Copia `.env.example` a `.env` y llénalo. En Vercel pon las mismas variables.
 3. `npm install` y `npm run dev` → http://localhost:3000 (panel en `/admin.html`).
 4. Opcional y **solo en una base nueva**: `npm run seed` carga el catálogo de ejemplo (sobrescribe los productos que tengan los mismos IDs).

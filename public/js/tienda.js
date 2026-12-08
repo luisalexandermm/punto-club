@@ -701,6 +701,13 @@
   function cartLines() {
     return S.cart.map(function (i) { var p = S.products.find(function (x) { return x.id === i.id; }); return p ? Object.assign({ p: p, price: priceOf(p) }, i) : null; }).filter(Boolean);
   }
+  var NAVIDAD_POR_PAREJA = 30000;
+  function navidadVigente() {
+    var p = S.settings && S.settings.dobleNavidad;
+    if (!p || !p.activa) return false;
+    var ahora = Date.now();
+    return (!p.inicia || new Date(p.inicia).getTime() <= ahora) && (!p.vence || new Date(p.vence).getTime() >= ahora);
+  }
   /* ¿La promoción o cupón aplica a este producto? (igual que lib/pricing.js) */
   function plano(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
   function scopeMatch(pr, p) {
@@ -731,34 +738,51 @@
     var list = lines.reduce(function (s, l) { return s + l.p.price * l.qty; }, 0);
     var seg = segundaCalc(lines);
     var sub = lines.reduce(function (s, l) { return s + l.price * l.qty; }, 0) - seg.savings;
-    var disc = S.coupon ? Math.min(S.coupon.discount || 0, sub) : 0;
-    var shipPromo = S.promos.filter(function (p) { return p.kind === 'envio' && sub >= (p.minSubtotal || 0); })[0];
+    var paresTenis = lines.reduce(function (s, l) { return String(l.p.category || '').toLowerCase() === 'tenis' ? s + l.qty : s; }, 0);
+    var dobleNavidad = navidadVigente() ? Math.min(Math.floor(paresTenis / 2) * NAVIDAD_POR_PAREJA, sub) : 0;
+    var disc = !dobleNavidad && S.coupon ? Math.min(S.coupon.discount || 0, sub) : 0;
+    var shipPromo = S.promos.filter(function (p) { return p.kind === 'envio' && sub - dobleNavidad >= (p.minSubtotal || 0); })[0];
     var free = !!(S.coupon && S.coupon.freeShipping) || !!shipPromo;
     // Envío nacional: tarifa fija (se configura en el panel)
     var envio = free ? 0 : ENVIO;
     // FIRST 10: descuento automático sobre los productos (nunca sobre el envío ni la caja)
-    var f10 = !disc && f10Ok(sub) ? Math.min(F10.valor, sub) : 0;
-    var total = Math.max(0, sub - disc - f10);
+    var f10 = !disc && !dobleNavidad && f10Ok(sub) ? Math.min(F10.valor, sub) : 0;
+    var total = Math.max(0, sub - dobleNavidad - disc - f10);
     var count = lines.reduce(function (s, l) { return s + l.qty; }, 0);
     // Caja personalizada: valor por cada par (el servidor cobra el mismo valor)
     var caja = S.empaque === 'Con caja' ? CAJA_PRECIO * count : 0;
-    return { lines: lines, list: list, sub: sub, save: list - sub, seg: seg, disc: disc, f10: f10, free: free, shipPromo: shipPromo, envio: envio, caja: caja, total: total, totalConEnvio: total + envio + caja, count: count };
+    return { lines: lines, list: list, sub: sub, save: list - sub, seg: seg, disc: disc, f10: f10, dobleNavidad: dobleNavidad, navidadActiva: navidadVigente(), paresTenis: paresTenis, free: free, shipPromo: shipPromo, envio: envio, caja: caja, total: total, totalConEnvio: total + envio + caja, count: count };
   }
-  function totalsHTML(c, pago) {
-    var h = '<div><span>Productos</span><span>' + money(c.list) + '</span></div>';
+  function totalsHTML(c, pago, modalidad) {
+    var h = '<div><span>Subtotal original</span><span>' + money(c.list) + '</span></div>';
     if (c.save - c.seg.savings > 0) h += '<div class="save"><span>Promociones</span><span>-' + money(c.save - c.seg.savings) + '</span></div>';
     if (c.seg.savings) h += '<div class="save"><span>' + esc(c.seg.title) + '</span><span>-' + money(c.seg.savings) + '</span></div>';
+    h += '<div><span>Subtotal antes de Doble Navidad</span><span>' + money(c.sub) + '</span></div>';
+    if (c.dobleNavidad) h += '<div class="save"><span>Descuento Doble Navidad</span><span>-' + money(c.dobleNavidad) + '</span></div>';
     if (c.disc) h += '<div class="save"><span>Cupón ' + esc(S.coupon.code) + '</span><span>-' + money(c.disc) + '</span></div>';
     if (c.f10) h += '<div class="save"><span>Descuento FIRST 10</span><span>-' + money(c.f10) + '</span></div>';
     var promoTxt = c.shipPromo && !(S.coupon && S.coupon.freeShipping) ? ' (' + esc(c.shipPromo.title) + ')' : '';
     h += '<div><span>Envío nacional' + promoTxt + '</span><span>' + (c.envio ? money(c.envio) : 'Gratis') + '</span></div>';
     if (c.caja) h += '<div><span>Caja personalizada (' + c.count + (c.count === 1 ? ' par' : ' pares') + ')</span><span>' + money(c.caja) + '</span></div>';
     h += '<div class="grand"><span>Total</span><span>' + money(c.totalConEnvio) + '</span></div>';
-    if (pago) h += '<div><span>' + (pago === 'MercadoPago' ? 'Pagas ahora con Mercado Pago' : 'Pagas ahora por transferencia o QR') + '</span><span>' + money(c.totalConEnvio) + '</span></div>';
+    if (pago) {
+      var ahora = modalidad === 'Contraentrega' ? c.envio : c.totalConEnvio;
+      h += '<div><span>Valor que pagas ahora (' + (pago === 'MercadoPago' ? 'Mercado Pago' : 'transferencia o QR') + ')</span><span>' + money(ahora) + '</span></div>';
+      if (modalidad === 'Contraentrega') h += '<div><span>Valor pendiente al recibir</span><span>' + money(c.totalConEnvio - ahora) + '</span></div>';
+    }
     return h;
   }
   function renderCart() {
     var c = calc();
+    if (c.dobleNavidad && S.coupon) {
+      var codigo = S.coupon.code;
+      S.coupon = null;
+      $('couponIn').value = '';
+      $('couponMsg').className = 'coupon-msg bad';
+      $('couponMsg').textContent = 'Doble Navidad no se acumula con cupones. Se aplicó el descuento de ' + money(c.dobleNavidad) + ' y se quitó ' + codigo + '.';
+      saveCart();
+      c = calc();
+    }
     $('cartItems').innerHTML = c.lines.length ? c.lines.map(function (l) {
       return '<div class="ci"><div class="ci__thumb" style="--tint:' + esc(l.p.bg || '#e2f0e8') + '">' + art(l.p, '', (l.p.colors || []).find(function (x) { return x.n === l.color; })) + '</div>' +
         '<div><h3>' + esc(l.p.brand + ' ' + l.p.name) + '</h3><small>Talla ' + esc(l.size) + (l.color ? ' · ' + esc(l.color) : '') + '</small>' +
@@ -766,7 +790,10 @@
         '<div><div class="ci__price">' + money(l.price * l.qty) + '</div><button type="button" class="ci__rm" data-rm="' + esc(l.key) + '">Quitar<span class="sr-only"> ' + esc(l.p.name) + '</span></button></div></div>';
     }).join('') : '<p class="cart-empty">Tu carrito está vacío.<br>Elige un modelo del catálogo.</p>';
     $('cartFoot').hidden = !c.lines.length;
-    $('cartF10').innerHTML = f10BoxHTML(c);
+    var avisoNavidad = '';
+    if (c.navidadActiva && c.paresTenis === 1) avisoNavidad = '<p class="navidad-carrito">¡Agrega otro par y ahorra $30.000 con nuestra promoción Doble Navidad!</p>';
+    else if (c.dobleNavidad) avisoNavidad = '<p class="navidad-carrito navidad-carrito--ok">¡Felicidades! Has activado la promoción Doble Navidad</p>';
+    $('cartF10').innerHTML = avisoNavidad + f10BoxHTML(c);
     $('cartTotals').innerHTML = totalsHTML(c);
     $('toCheckout').disabled = !c.lines.length;
     [$('cartBadge'), $('bnBadge')].forEach(function (b) { b.textContent = c.count; b.hidden = !c.count; });
@@ -790,6 +817,13 @@
   async function applyCoupon(code, quiet) {
     var msg = $('couponMsg');
     if (!code) { S.coupon = null; msg.textContent = ''; saveCart(); renderCart(); return; }
+    var precioActual = calc();
+    if (precioActual.dobleNavidad) {
+      S.coupon = null; $('couponIn').value = ''; saveCart(); renderCart();
+      msg.className = 'coupon-msg bad';
+      msg.textContent = 'Doble Navidad no se acumula con cupones. El descuento se aplica automáticamente.';
+      return;
+    }
     $('couponBtn').disabled = true;
     try {
       var d = await api('/api/coupon', { code: code, items: itemsPayload() });
@@ -817,11 +851,12 @@
     paying(n === 2);
   }
   function currentPago() { var r = document.querySelector('input[name="pago"]:checked'); return r ? r.value : 'Nequi'; }
+  function currentModalidad() { var r = document.querySelector('input[name="modalidadPago"]:checked'); return r ? r.value : 'Anticipado'; }
   function renderCheckoutSummary() {
     var c = calc();
     $('coSummary').innerHTML = c.lines.map(function (l) { return '<div><span>' + esc(l.p.brand + ' ' + l.p.name) + ' · T' + esc(l.size) + (l.color ? ' · ' + esc(l.color) : '') + ' ×' + l.qty + '</span><span>' + money(l.price * l.qty) + '</span></div>'; }).join('') +
       '<div><span>Empaque</span><span>' + (S.empaque === 'Con caja' ? 'Con caja personalizada' : 'Sin caja') + '</span></div>';
-    $('coTotals').innerHTML = totalsHTML(c, currentPago());
+    $('coTotals').innerHTML = totalsHTML(c, currentPago(), currentModalidad());
     $('boxPrice').textContent = '+' + money(CAJA_PRECIO * c.count) + (c.count > 1 ? ' (' + money(CAJA_PRECIO) + ' por par)' : '');
     var dep = $('fDepto').value;
     $('noBoxDays').textContent = plazoTxt(dep, 'Sin caja');
@@ -829,10 +864,15 @@
     $('coF10').innerHTML = f10BoxHTML(c);
     $('plazoNota').textContent = dep ? 'Entrega estimada a ' + dep + ': ' + plazoTxt(dep, S.empaque) + ' después de confirmar tu pago.' : 'Elige el departamento para ver el plazo exacto de entrega.';
     document.querySelectorAll('input[name="empaque"]').forEach(function (r) { r.checked = r.value === S.empaque; });
-    $('payNequiTxt').textContent = 'Desde la app de cualquier banco (Nequi, Bancolombia, Daviplata…). Pagas ' + money(c.totalConEnvio) + ' ahora.';
+    var modalidadContra = currentModalidad() === 'Contraentrega';
+    $('codAviso').hidden = !modalidadContra;
+    $('codConsent').setAttribute('aria-required', modalidadContra ? 'true' : 'false');
+    $('codConsentError').hidden = true;
+    $('payNequiTxt').textContent = 'Desde la app de cualquier banco (Nequi, Bancolombia, Daviplata…). Pagas ' + money(modalidadContra ? c.envio : c.totalConEnvio) + ' ahora.';
     $('envioTxt').textContent = c.free ? 'gratis en este pedido' : money(ENVIO);
   }
   document.querySelectorAll('input[name="pago"]').forEach(function (r) { r.addEventListener('change', renderCheckoutSummary); });
+  document.querySelectorAll('input[name="modalidadPago"]').forEach(function (r) { r.addEventListener('change', renderCheckoutSummary); });
   /* Empaque: sin caja (sale apenas se confirma el pago) o con caja personalizada (+valor por par y unos días más) */
   var CAJA_PRECIO = Number(N.cajaPrecio) || 10000;
 
@@ -880,6 +920,7 @@
   function f10BoxHTML(c) {
     if (!F10 || !c.lines.length) return '';
     var head = '<p class="f10-box__k">🎟️ FIRST 10 <span>' + (F10.agotado ? 'AGOTADO' : 'PROMOCIÓN ACTIVA') + '</span></p>';
+    if (c.dobleNavidad) return '<div class="f10-box f10-box--off">' + head + '<p>FIRST 10 no se acumula con Doble Navidad. Se aplicó la promoción navideña.</p></div>';
     if (F10.agotado) return '<div class="f10-box f10-box--off">' + head + '<p>🔒 FIRST 10 AGOTADO. ¡Gracias por participar!</p></div>';
     if (!F10.disponibles) return '<div class="f10-box f10-box--off">' + head + '<p>' + f10Estado() + '</p></div>';
     if (S.coupon) return '<div class="f10-box f10-box--off">' + head + '<p>FIRST 10 no se acumula con cupones. Si prefieres el descuento de ' + money(F10.valor) + ', quita el cupón ' + esc(S.coupon.code) + '.</p></div>';
@@ -960,11 +1001,22 @@
     var cErr = !$('cTerm').checked ? 'Para continuar acepta los términos y condiciones.' : !$('cDatos').checked ? 'Para continuar autoriza el tratamiento de tus datos para gestionar el pedido.' : '';
     $('consent-e').textContent = cErr; $('consent-e').hidden = !cErr;
     if (cErr && !firstBad) firstBad = !$('cTerm').checked ? $('cTerm') : $('cDatos');
+    var errorContraentrega = currentModalidad() === 'Contraentrega' && !$('codConsent').checked;
+    $('codConsentError').textContent = errorContraentrega ? 'Acepta el pago anticipado del envío para continuar.' : '';
+    $('codConsentError').hidden = !errorContraentrega;
+    if (errorContraentrega && !firstBad) firstBad = $('codConsent');
     if (firstBad) { firstBad.focus(); return; }
 
     sending = true; $('orderBtn').disabled = true; $('orderBtn').textContent = 'Guardando tu pedido…'; $('orderErr').hidden = true;
     var pago = currentPago();
-    var customer = { nombre: v('fNombre'), telefono: telDigits(v('fTel')), cedula: v('fCed'), correo: v('fCorreo'), direccion: v('fDir'), barrio: v('fBarrio'), ciudad: v('fCiudad'), departamento: v('fDepto'), notas: v('fNotas'), pago: pago, entrega: 'Nacional', empaque: S.empaque };
+    var modalidadPago = currentModalidad();
+    var customer = {
+      nombre: v('fNombre'), telefono: telDigits(v('fTel')), cedula: v('fCed'), correo: v('fCorreo'),
+      direccion: v('fDir'), barrio: v('fBarrio'), ciudad: v('fCiudad'), departamento: v('fDepto'),
+      notas: v('fNotas'), pago: pago, modalidadPago,
+      aceptaContraentrega: modalidadPago === 'Contraentrega' && $('codConsent').checked,
+      entrega: 'Nacional', empaque: S.empaque
+    };
     try {
       var d = await api('/api/orders', { items: itemsPayload(), coupon: S.coupon ? S.coupon.code : '', customer: customer, cliente: clienteId(), consent: { terminos: true, datos: true, version: N.versionPoliticas || '' } });
       if ($('cRecordar').checked) {
@@ -975,7 +1027,7 @@
       rememberOrder(d.numero, customer.telefono.slice(-4));
       S.order = {
         numero: d.numero, ultimos4: customer.telefono.slice(-4), nombre: customer.nombre.split(' ')[0], ciudad: customer.ciudad,
-        pago: d.pago, entrega: customer.entrega, empaque: customer.empaque, pricing: d.pricing, items: d.items.map(function (i) { return { brand: i.brand, name: i.name, size: i.size, color: i.color, qty: i.qty, price: i.price }; }),
+        pago: d.pago, modalidadPago: d.modalidadPago, entrega: customer.entrega, empaque: customer.empaque, pricing: d.pricing, items: d.items.map(function (i) { return { brand: i.brand, name: i.name, size: i.size, color: i.color, qty: i.qty, price: i.price }; }),
         createdAt: d.createdAt, step: 'pago', at: Date.now(), first10: d.first10 || null
       };
       store.set(K_ORDER, S.order);
@@ -985,7 +1037,7 @@
       S.empaque = 'Sin caja'; $('orderForm').reset(); renderCheckoutSummary();
       // Separado (pagar al recoger) o sin nada que pagar ahora: directo a "listo"
       if (!d.pricing.pagarAhora) {
-        S.order.step = 'separado'; store.set(K_ORDER, S.order); MP.stale = true;
+        S.order.step = modalidadPago === 'Contraentrega' ? 'reportado' : 'separado'; store.set(K_ORDER, S.order); MP.stale = true;
         renderDone(); showStep(3); setTimeout(function () { $('doneTitle').focus(); }, 50);
         return;
       }
@@ -1003,13 +1055,14 @@
   function payValue() { var o = S.order; return o.pricing.pagarAhora != null ? o.pricing.pagarAhora : o.pricing.totalConEnvio; }
   function renderPayment() {
     var o = S.order, val = payValue();
+    var contraentrega = o.modalidadPago === 'Contraentrega' || o.pago === 'Contraentrega';
     $('payNo').textContent = o.numero;
     var online = esOnline(o.pago);
     $('payWompi').hidden = !online; $('payNequi').hidden = online;
-    $('payTitle').textContent = online ? 'Paga en línea' : o.pago === 'Contraentrega' ? 'Paga el domicilio' : 'Paga por transferencia o QR';
+    $('payTitle').textContent = online ? (contraentrega ? 'Paga el envío en línea' : 'Paga en línea') : contraentrega ? 'Paga el envío por transferencia o QR' : 'Paga por transferencia o QR';
     if (!online) renderAccounts();
     if (online) renderWompiState(o.wompiEstado || '');
-    $('payAmount').innerHTML = money(val) + '<small>' + (o.pago === 'Contraentrega' ? 'Valor del domicilio. El resto (' + money(o.pricing.saldoContraentrega) + ') lo pagas al recibir.' : o.entrega === 'Recoger' ? 'Total de tu pedido (lo recoges en la tienda)' : o.entrega === 'Domicilio' ? 'Total de tu pedido con domicilio' : 'Total de tu pedido con envío') + '</small>';
+    $('payAmount').innerHTML = money(val) + '<small>' + (contraentrega ? 'Valor del envío que pagas antes del despacho. Los productos (' + money(o.pricing.saldoContraentrega) + ') los pagas al recibir.' : o.entrega === 'Recoger' ? 'Total de tu pedido (lo recoges en la tienda)' : o.entrega === 'Domicilio' ? 'Total de tu pedido con domicilio' : 'Total de tu pedido con envío') + '</small>';
     $('payVal').textContent = money(val);
     // FIRST 10: si se aplicó, el cupo queda reservado hasta que llegue el pago; si no, se explica por qué
     var f = o.first10;
@@ -1017,8 +1070,10 @@
     if (f && f.aplicado) $('payF10').innerHTML = '<div class="f10-box"><p class="f10-box__k">🎟️ FIRST 10 <span>APLICADO</span></p><p>Ahorraste <b>' + money(f.descuento) + '</b> en este pedido. Tu cupo queda reservado por ' + f.horas + ' horas: paga y envía tu comprobante para conservarlo.</p></div>';
     else if (f && f.mensaje) $('payF10').innerHTML = '<div class="f10-box f10-box--off"><p class="f10-box__k">🎟️ FIRST 10 <span>NO APLICÓ</span></p><p>' + esc(f.mensaje) + '</p></div>';
     $('payMsg').textContent = o.numero;
-    $('payCodNote').hidden = o.pago !== 'Contraentrega';
-    $('payCodNote').textContent = o.pricing.freeShipping ? 'Tu pedido tiene domicilio gratis: este valor se descuenta de lo que pagas al recibir.' : 'Este pago cubre el domicilio y confirma tu pedido contraentrega.';
+    $('payCodNote').hidden = !contraentrega;
+    $('payCodNote').textContent = val === 0
+      ? 'El envío de este pedido es gratis. No tienes que pagar ahora; el valor de los productos lo pagas al recibir.'
+      : 'Este pago cubre únicamente el envío. El pedido seguirá pendiente hasta que verifiquemos el pago.';
     if ($('payWa')) $('payWa').href = 'https://wa.me/' + WA + '?text=' + encodeURIComponent('Hola Punto Club, pagué mi pedido ' + o.numero + ' por ' + money(val) + '. Te envío el comprobante.');
     $('fReceipt').value = ''; fieldErr('fReceipt', ''); $('fReceipt-status').textContent = '';
     showReceiptPreview(null);
@@ -1205,6 +1260,9 @@
     $('doneTitle').textContent = o.step === 'pagado' ? '¡Pago aprobado!' : o.step === 'separado' && recoge ? '¡Te lo separamos!' : '¡Recibimos tu pedido!';
     if (o.step === 'pagado') $('doneTxt').textContent = 'Gracias, ' + o.nombre + '. Tu pago en línea fue aprobado y ya estamos preparando tu pedido' + (recoge ? ' para que lo recojas en la tienda' : ' para enviarlo') + '. Te escribimos por WhatsApp.';
     else if (o.step === 'separado') $('doneTxt').textContent = 'Gracias, ' + o.nombre + '. ' + (recoge ? 'Tu pedido queda separado a tu nombre. Pagas ' + money(saldo) + ' cuando lo recojas en la tienda.' : 'Tu pedido quedó registrado. Pagas ' + money(saldo) + ' al recibirlo.') + ' Te escribimos por WhatsApp cuando esté listo.';
+    else if (o.modalidadPago === 'Contraentrega') $('doneTxt').textContent = o.comprobante
+      ? 'Gracias, ' + o.nombre + '. Recibimos el comprobante del envío (' + money(o.pricing.pagarAhora) + '). Cuando verifiquemos el pago, prepararemos tu pedido. Pagarás ' + money(o.pricing.saldoContraentrega) + ' al recibir.'
+      : 'Gracias, ' + o.nombre + '. Recibimos tu pedido. ' + (o.pricing.pagarAhora ? 'El pago anticipado del envío está pendiente; paga ' + money(o.pricing.pagarAhora) + ' para que podamos despacharlo.' : 'El envío es gratis. ') + 'Pagarás ' + money(o.pricing.saldoContraentrega) + ' al recibir.';
     else $('doneTxt').textContent = 'Gracias, ' + o.nombre + '. Recibimos ' + (o.comprobante ? 'la foto del comprobante de tu pago' : 'tu pedido') + '. Cuando verifiquemos el pago, tu pedido pasa a “Pago confirmado” y te escribimos por WhatsApp.';
     if (o.first10 && o.first10.aplicado && o.step !== 'pagado') $('doneTxt').textContent += ' 🎟️ Tu cupo FIRST 10 (' + money(o.first10.descuento) + ' de descuento) queda reservado y se confirma con tu pago.';
     $('doneReceipt').href = l.recibo;
@@ -1631,14 +1689,17 @@
   var PAGO_TXT = { MercadoPago: 'En línea (Mercado Pago)', Wompi: 'En línea (Wompi)', Nequi: 'Transferencia o QR', Contraentrega: 'Contraentrega', 'En tienda': 'Al recoger en la tienda' };
   function stageHint(o) {
     var s = stage(o);
+    var contraentrega = o.modalidadPago === 'Contraentrega' || o.pago === 'Contraentrega';
     if (s === 'pagar' && esOnline(o.pago)) return 'Paga ' + money(o.pricing.pagarAhora) + ' en línea para confirmarlo.';
-    if (s === 'pagar') return o.pago === 'Contraentrega' ? 'Paga ' + money(o.pricing.pagarAhora) + ' del domicilio por transferencia o QR para confirmarlo.' : 'Paga ' + money(o.pricing.pagarAhora) + ' por transferencia o QR para confirmarlo.';
+    if (s === 'pagar') return contraentrega ? 'Paga ' + money(o.pricing.pagarAhora) + ' del envío por transferencia o QR para confirmarlo.' : 'Paga ' + money(o.pricing.pagarAhora) + ' por transferencia o QR para confirmarlo.';
     if (s === 'proceso' && o.status === 'Recibido' && o.pago === 'En tienda') return 'Separado. Pagas ' + money(o.pricing.saldoContraentrega) + ' al recogerlo en la tienda.';
+    if (s === 'proceso' && o.status === 'Recibido' && contraentrega && !o.pagoReportado) return (o.pricing.pagarAhora ? 'Recibimos tu pedido. Falta verificar el pago del envío; pagarás ' + money(o.pricing.saldoContraentrega) + ' al recibir.' : 'Recibimos tu pedido. El envío es gratis y pagarás ' + money(o.pricing.saldoContraentrega) + ' al recibir.');
     if (s === 'proceso' && o.status === 'Recibido' && !o.pagoReportado) return 'Recibimos tu pedido. Pagas ' + money(o.pricing.saldoContraentrega) + ' al recibirlo.';
     if (s === 'proceso' && o.status === 'Recibido') return 'Recibimos tu comprobante. Lo estamos verificando.';
     if (s === 'proceso' && o.empaque === 'Con caja') return o.status === 'En preparación' ? 'Tu par ya está en nuestro taller: lo estamos empacando en su caja personalizada. Te avisamos cuando salga hacia ti.'
       : o.status === 'Hacia el taller' ? 'Tu par va camino a nuestro taller en Quibdó, donde personalizamos tu caja.' + (o.plazo ? ' Te llega en unos ' + o.plazo + ' desde el pago.' : '')
       : 'Pago confirmado. Muy pronto tu par sale hacia nuestro taller en Quibdó, donde personalizamos tu caja.' + (o.plazo ? ' Te llega en unos ' + o.plazo + '.' : '');
+    if (s === 'proceso' && o.status === 'Listo para salir') return 'Tu pedido ya está preparado y pronto saldrá con la transportadora.';
     if (s === 'proceso') return o.statusLabel + '. Te avisamos cuando salga.';
     if (s === 'enviado' && o.empaque === 'Con caja' && !o.guia) return 'Tu caja salió del taller y va hacia ti.';
     if (s === 'enviado') return o.guia ? 'Guía ' + o.guia + (o.transportadora ? ' · ' + o.transportadora : '') : 'Tu pedido va en camino.';
@@ -1750,15 +1811,17 @@
       (o.pagoReportado && o.pagoReportado.hasComprobante ? '<section class="od-sec" id="odProof"><h4>Tu comprobante</h4><p class="hint">Cargando…</p></section>' : '') +
       '<section class="od-sec"><h4>Productos</h4>' + items +
       '<div class="totals od-tot">' + (p.promoSavings ? '<div class="save"><span>Promociones</span><span>-' + money(p.promoSavings) + '</span></div>' : '') +
+      (p.dobleNavidad ? '<div class="save"><span>Descuento Doble Navidad</span><span>-' + money(p.dobleNavidad.descuento) + '</span></div>' : '') +
       (p.discount ? '<div class="save"><span>Cupón ' + esc(p.couponCode) + '</span><span>-' + money(p.discount) + '</span></div>' : '') +
       (p.first10 ? '<div class="save"><span>Descuento FIRST 10</span><span>-' + money(p.first10) + '</span></div>' : '') +
       (p.envio != null ? '<div><span>' + (o.entrega === 'Recoger' ? 'Recoger en tienda' : o.entrega === 'Domicilio' ? 'Domicilio' : 'Envío nacional') + '</span><span>' + (p.envio ? money(p.envio) : 'Gratis') + '</span></div>' : '') +
       (p.caja ? '<div><span>Caja personalizada</span><span>' + money(p.caja) + '</span></div>' : '') +
       '<div class="grand"><span>Total</span><span>' + money(p.totalConEnvio) + '</span></div>' +
-      ((o.pago === 'Contraentrega' || o.pago === 'En tienda') && p.saldoContraentrega ? '<div><span>' + (o.pago === 'En tienda' ? 'Pagas al recoger' : 'Pagas al recibir') + '</span><span>' + money(p.saldoContraentrega) + '</span></div>' : '') + '</div>' +
+      ((o.modalidadPago === 'Contraentrega' || o.pago === 'Contraentrega' || o.pago === 'En tienda') && p.saldoContraentrega ? '<div><span>' + (o.pago === 'En tienda' ? 'Pagas al recoger' : 'Pendiente por pagar al recibir') + '</span><span>' + money(p.saldoContraentrega) + '</span></div>' : '') +
+      (o.modalidadPago === 'Contraentrega' ? '<div><span>Pago del envío</span><span>' + (o.pagoEnvio && o.pagoEnvio.estado === 'confirmado' ? 'Confirmado' : o.pagoEnvio && o.pagoEnvio.estado === 'no_requerido' ? 'No requerido · envío gratis' : o.pagoEnvio && o.pagoEnvio.estado === 'reportado' ? 'Comprobante enviado · pendiente de verificación' : 'Pendiente') + '</span></div>' : '') + '</div>' +
       '<button type="button" class="btn btn-line btn-block" data-rebuy="' + esc(o.numero) + '"><svg aria-hidden="true"><use href="#i-repeat"/></svg>Comprar de nuevo</button></section>' +
       '<section class="od-sec"><h4>Entrega</h4><dl class="od-dl"><div><dt>Recibe</dt><dd>' + esc(o.nombre) + '</dd></div>' +
-      '<div><dt>Empaque</dt><dd>' + (o.empaque === 'Con caja' ? 'Con caja personalizada' : 'Sin caja, protegido en bolsa') + '</dd></div>' + (o.plazo ? '<div><dt>Entrega estimada</dt><dd>' + esc(o.plazo) + ' después del pago</dd></div>' : '') + '<div><dt>' + (o.entrega === 'Recoger' ? 'Entrega' : 'Dirección') + '</dt><dd>' + (o.entrega === 'Recoger' ? 'Recoge en la tienda' : esc(o.direccion) + ', ' + esc(o.ciudad) + (o.departamento ? ', ' + esc(o.departamento) : '')) + '</dd></div><div><dt>Pago</dt><dd>' + esc(PAGO_TXT[o.pago] || o.pago) + '</dd></div></dl></section>' +
+      '<div><dt>Empaque</dt><dd>' + (o.empaque === 'Con caja' ? 'Con caja personalizada' : 'Sin caja, protegido en bolsa') + '</dd></div>' + (o.plazo ? '<div><dt>Entrega estimada</dt><dd>' + esc(o.plazo) + ' después del pago</dd></div>' : '') +       '<div><dt>' + (o.entrega === 'Recoger' ? 'Entrega' : 'Dirección') + '</dt><dd>' + (o.entrega === 'Recoger' ? 'Recoge en la tienda' : esc(o.direccion) + ', ' + esc(o.ciudad) + (o.departamento ? ', ' + esc(o.departamento) : '')) + '</dd></div><div><dt>Modalidad de pago</dt><dd>' + (o.modalidadPago === 'Contraentrega' ? 'Contra entrega' : 'Pago anticipado') + ' · ' + esc(PAGO_TXT[o.pago] || o.pago) + '</dd></div></dl></section>' +
       '<div class="od-actions"><a class="btn btn-primary" href="' + esc(l.recibo) + '">Ver y descargar recibo</a><a class="btn btn-wa" href="' + esc(wa) + '" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-wa"/></svg>Preguntar por WhatsApp</a></div>';
     if (!keepScroll) { $('ordDetail').scrollTop = 0; $('ordDetail').focus({ preventScroll: true }); }
     if (o.pagoReportado && o.pagoReportado.hasComprobante) loadProof(o);
@@ -1779,6 +1842,7 @@
     var carrier = o.transportadora || 'la transportadora';
     return '<section class="od-ship" aria-labelledby="odShipT"><div class="od-ship__top"><span class="od-ship__ico" aria-hidden="true"><svg><use href="#i-truck"/></svg></span><div><small id="odShipT">Tu envío va con</small><b>' + esc(carrier) + '</b></div></div>' +
       '<div class="od-ship__guia"><div><small>Número de guía</small><b>' + esc(o.guia) + '</b></div><button type="button" class="od-ship__copy" data-copy-guia="' + esc(o.guia) + '" aria-label="Copiar el número de guía ' + esc(o.guia) + '"><svg aria-hidden="true"><use href="#i-copy"/></svg><span>Copiar</span></button></div>' +
+      (o.salidaAt ? '<p class="od-ship__hint">Salió el ' + esc(fmtTime(o.salidaAt)) + '.</p>' : '') +
       (String(o.rastreo || '').indexOf('https://') === 0 ? '<a class="btn btn-primary btn-block" href="' + esc(o.rastreo) + '" target="_blank" rel="noopener">Rastrear en ' + esc(o.transportadora || 'la transportadora') + '<svg aria-hidden="true"><use href="#i-arrow"/></svg></a><p class="od-ship__hint">Si te pide el número, pega la guía que copiaste.</p>'
         : '<p class="od-ship__hint">Copia la guía y búscala en la página de ' + esc(carrier) + ' para ver dónde va tu paquete.</p>') + '</section>';
   }
@@ -1819,7 +1883,7 @@
   });
   function payOrder(num) {
     var o = MP.list.find(function (x) { return x.numero === num; }); if (!o) return;
-    S.order = { numero: o.numero, ultimos4: o.ultimos4, nombre: o.nombre, ciudad: o.ciudad, pago: o.pago, entrega: o.entrega, pricing: o.pricing, items: o.items, createdAt: o.createdAt, step: 'pago', at: Date.now() };
+    S.order = { numero: o.numero, ultimos4: o.ultimos4, nombre: o.nombre, ciudad: o.ciudad, pago: o.pago, modalidadPago: o.modalidadPago, entrega: o.entrega, pricing: o.pricing, items: o.items, createdAt: o.createdAt, step: 'pago', at: Date.now() };
     store.set(K_ORDER, S.order);
     closeLayer($('ordersSheet'), false, true);
     resumeOrder(true);
@@ -1862,6 +1926,10 @@
   window.addEventListener('scroll', function () { clearTimeout(navT); navT = setTimeout(markNav, 80); }, { passive: true });
 
   /* ---------------- ajustes ---------------- */
+  function renderNavidad() {
+    var p = S.settings && S.settings.dobleNavidad;
+    $('navidadBanner').hidden = !(p && p.activa);
+  }
   function applySettings() {
     var s = S.settings || {};
     if (s.whatsapp && /^\d{10,13}$/.test(s.whatsapp)) WA = s.whatsapp;
@@ -1870,6 +1938,7 @@
     if (Array.isArray(s.departamentos) && s.departamentos.length) { DEPTOS = s.departamentos; renderDeptos(); }
     setF10(s.promoApertura);
     if (s.plazos && typeof s.plazos === 'object') { PLAZOS = s.plazos; if (stack.indexOf($('coSheet')) > -1) renderCheckoutSummary(); }
+    renderNavidad();
     // Pago en línea con Mercado Pago (si está configurado en el servidor); Wompi sigue en pausa
     $('payMpOpt').hidden = !s.mercadopago;
     if (!s.mercadopago && currentPago() === 'MercadoPago') document.querySelector('input[name="pago"][value="Nequi"]').checked = true;
